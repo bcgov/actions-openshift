@@ -26,6 +26,11 @@ on:
         description: 'OpenShift server'
         required: false
         type: string
+      oc_version:
+        default: ""
+        description: 'Override the oc version, >= 4.0; leave unset so oc-runner selects the version that matches the cluster (edge cases only)'
+        required: false
+        type: string
       params:
         description: 'Extra parameters to pass to helm upgrade'
         default: ''
@@ -172,6 +177,7 @@ jobs:
           oc_namespace: ${{ secrets.oc_namespace }}
           oc_token: ${{ secrets.oc_token }}
           oc_server: ${{ inputs.oc_server }}
+          oc_version: ${{ inputs.oc_version }}
           repository: ${{ inputs.repository }}
           triggers: ${{ inputs.triggers }}
           commands: |

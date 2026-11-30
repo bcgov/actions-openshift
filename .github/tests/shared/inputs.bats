@@ -109,3 +109,17 @@ setup() {
   ok oc_version 4.9 '^(latest|4\.[0-9]+)$' x
   bad oc_version 4.18.3 '^(latest|4\.[0-9]+)$' x
 }
+
+@test "oc_version: every action that calls oc-runner declares it and forwards it" {
+  root="${BATS_TEST_DIRNAME}/../../.."
+  checked=0
+  for action in "$root"/*/action.yml; do
+    dir="$(basename "$(dirname "$action")")"
+    [ "$dir" != oc-runner ] || continue
+    grep -qF '$/oc-runner' "$action" || continue
+    grep -q '^  oc_version:' "$action" || { echo "${dir}: calls oc-runner but does not declare oc_version"; return 1; }
+    grep -qF 'oc_version: ${{ inputs.oc_version }}' "$action" || { echo "${dir}: declares oc_version but does not forward it to oc-runner"; return 1; }
+    checked=$((checked + 1))
+  done
+  [ "$checked" -gt 0 ]
+}

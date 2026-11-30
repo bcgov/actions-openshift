@@ -153,6 +153,7 @@ The image tag in these workflows is the one to bump. A Renovate major bump only 
 | `target_secret` | | `secret` | Secret for the target, if different (same keys) |
 | `memory_limit` | | `1Gi` | Memory limit of the Job pod, at least `256Mi` |
 | `timeout` | | `30m` | Time for the whole step; the Job gets one minute less |
+| `oc_version` | | `""` | Override the oc version, >= 4.0. Leave unset: oc-runner selects the version that matches the cluster (edge cases only) |
 
 The source user must own the source database (or be a superuser) to pause writes, and the target user must be able to create the source's extensions (the official images' `POSTGRES_USER` is a superuser). Objects are restored with `--no-owner --no-privileges`, owned by the target user. The Job keeps the compressed dump on its `emptyDir` volume, and a rehearsal also keeps a full copy there.
 

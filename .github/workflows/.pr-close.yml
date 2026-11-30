@@ -53,6 +53,11 @@ on:
         required: false
         type: string
 
+      oc_version:
+        default: ""
+        description: "Override the oc version, >= 4.0; leave unset so oc-runner selects the version that matches the cluster (edge cases only)"
+        required: false
+        type: string
     secrets:
       oc_namespace:
         description: "OpenShift namespace"
@@ -137,5 +142,6 @@ jobs:
           oc_server: ${{ secrets.oc_server || env.DEFAULT_OC_SERVER }}
           oc_namespace: ${{ secrets.oc_namespace }}
           oc_token: ${{ secrets.oc_token }}
+          oc_version: ${{ inputs.oc_version }}
 
 

@@ -56,6 +56,13 @@ inputs:
     description: "Enable bash xtrace (set -x). Also enabled when re-run with debug logging."
     required: false
     default: "false"
+  oc_version:
+    description: |
+      Override the oc version, >= 4.0. Leave unset: oc-runner selects the version
+      that matches the cluster, so a cluster upgrade only changes the action.
+      For edge cases only.
+      Example: 4.18
+    default: ""
 
 outputs:
   deleted_labels:
@@ -138,6 +145,7 @@ runs:
         oc_namespace: ${{ inputs.oc_namespace }}
         oc_server: ${{ inputs.oc_server }}
         oc_token: ${{ inputs.oc_token }}
+        oc_version: ${{ inputs.oc_version }}
         debug: ${{ steps.inputs.outputs.debug }}
 
     - name: Purge stale PR environments

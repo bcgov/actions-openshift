@@ -51,6 +51,13 @@ inputs:
     description: "Seconds to wait for issuance before cleanup and failure."
     required: false
     default: "300"
+  oc_version:
+    description: |
+      Override the oc version, >= 4.0. Leave unset: oc-runner selects the version
+      that matches the cluster, so a cluster upgrade only changes the action.
+      For edge cases only.
+      Example: 4.18
+    default: ""
 outputs:
   due:
     description: "true when a certificate was needed (or pre-supplied), false when the current one was left alone."
@@ -157,6 +164,7 @@ runs:
         oc_namespace: ${{ inputs.oc_namespace }}
         oc_server: ${{ inputs.oc_server }}
         oc_token: ${{ inputs.oc_token }}
+        oc_version: ${{ inputs.oc_version }}
 
     # Before issuing, so a refusal costs no certificate: the install step rewrites
     # the whole Route, so it must be this host's own

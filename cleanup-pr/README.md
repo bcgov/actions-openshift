@@ -14,6 +14,7 @@ This composite action cleans up resources in a target OpenShift namespace on pul
 | `oc_server` | OpenShift API server URL with port | Yes | |
 | `oc_namespace` | Target OpenShift namespace | **Yes** | N/A |
 | `oc_token` | OpenShift Service Account token | **Yes** | N/A |
+| `oc_version` | Override the oc version, >= 4.0. Leave unset: oc-runner selects the version that matches the cluster (edge cases only) | No | `""` |
 
 ## Usage Example
 
