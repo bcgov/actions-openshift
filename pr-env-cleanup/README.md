@@ -25,6 +25,7 @@ Unlike the inline `ageOutPRs` snippet it replaces, this action:
 | `repository` | GitHub `owner/repo` used to check PR state | No | `${{ github.repository }}` |
 | `token` | GitHub token used to query PR state | No | `${{ github.token }}` |
 | `debug` | Enable bash xtrace (`set -x`) | No | `false` |
+| `oc_version` | Override the oc version, >= 4.0. Leave unset: oc-runner selects the version that matches the cluster (edge cases only) | No | `""` |
 
 ## Outputs
 

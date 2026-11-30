@@ -158,6 +158,7 @@ The action accepts the following inputs:
 | `release_name` | The release name to use, if provided overrides the computed pg-md5hash(1-8) of github repo name, if release_name is `pg-abc`,postgres cluster created will be `pg-abc-crunchy` | |
 | `base` | The branch to diff against (if not using default branch) Optional | |
 | `token` | (Optional) GitHub (built-in or PAT) token, otherwise inherited from workflow token | `github.token` |
+| `oc_version` | Override the oc version, >= 4.0. Leave unset: oc-runner selects the version that matches the cluster (edge cases only) | `""` |
 
 ### Outputs
 

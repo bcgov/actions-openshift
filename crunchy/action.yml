@@ -129,6 +129,13 @@ inputs:
   base:
     description: 'Base to diff triggers against (same meaning as dorny/paths-filter `base`); defaults to the default branch of the repository'
     required: false
+  oc_version:
+    description: |
+      Override the oc version, >= 4.0. Leave unset: oc-runner selects the version
+      that matches the cluster, so a cluster upgrade only changes the action.
+      For edge cases only.
+      Example: 4.18
+    default: ""
     
 outputs:
   release:
@@ -298,6 +305,7 @@ runs:
       with:
         oc_namespace: "${{ inputs.oc_namespace }}"
         oc_token: "${{ inputs.oc_token }}"
+        oc_version: ${{ inputs.oc_version }}
         oc_server: "${{ inputs.oc_server }}"
         repository: ${{ github.repository }}                          # Always use the downstream
         ref: ${{ github.event.pull_request.base.ref || github.ref }}  # repository to run diffs!

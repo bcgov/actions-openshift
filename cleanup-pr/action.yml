@@ -31,6 +31,13 @@ inputs:
   oc_token:
     description: "OpenShift token"
     required: true
+  oc_version:
+    description: |
+      Override the oc version, >= 4.0. Leave unset: oc-runner selects the version
+      that matches the cluster, so a cluster upgrade only changes the action.
+      For edge cases only.
+      Example: 4.18
+    default: ""
 
 runs:
   using: "composite"
@@ -74,6 +81,7 @@ runs:
       with:
         oc_namespace: ${{ inputs.oc_namespace }}
         oc_token: ${{ inputs.oc_token }}
+        oc_version: ${{ inputs.oc_version }}
         oc_server: ${{ inputs.oc_server }}
         commands: |
           # 1. Helm Cleanup

@@ -231,6 +231,7 @@ To move from pre-supplied secrets to automatic Let's Encrypt renewals later, rem
 | `dry_run` | no | `false` | Pre-supplied mode only: validate PEMs, log in, and check the Route without creating the backup Secret or applying |
 | `timeout` | no | `300` | Seconds to wait for issuance, at least 30 |
 | `oc_namespace`, `oc_server`, `oc_token` | yes | | The token needs create, get and delete on pods, services, routes and networkpolicies, `pods/exec`, pod logs, and create on secrets (see [Add a host](#add-a-host-step-by-step)) |
+| `oc_version` | no | `""` | Override the oc version, >= 4.0. Leave unset: oc-runner selects the version that matches the cluster (edge cases only) |
 
 ## Outputs
 
