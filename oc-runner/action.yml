@@ -141,7 +141,13 @@ runs:
         debug="$(input_debug "$INPUT_DEBUG")" || { echo "$debug"; exit 1; }
         echo "debug=${debug}" >> "$GITHUB_OUTPUT"
         # The one place the default oc version lives; callers that omit the input get this
-        echo "oc_version=${INPUT_OC_VERSION:-4.18}" >> "$GITHUB_OUTPUT"
+        oc_version="${INPUT_OC_VERSION:-4.18}"
+        # Reject anything else before it reaches $GITHUB_OUTPUT (a newline would inject outputs)
+        if ! [[ $oc_version =~ ^(latest|4\.[0-9]+)$ ]]; then
+          echo "::error title=oc_version::'${oc_version//[^[:print:]]/?}' is not 'latest' or a version like 4.18"
+          exit 1
+        fi
+        echo "oc_version=${oc_version}" >> "$GITHUB_OUTPUT"
 
     # Send triggers to diff action
     - id: diff
