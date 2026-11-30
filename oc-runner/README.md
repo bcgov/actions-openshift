@@ -55,8 +55,8 @@ Provide as few as zero commands to login only.  There is a separate parameter fo
     # Base to diff triggers against; defaults to the default branch
     base: ${{ github.event.repository.default_branch }}
 
-    # Override GitHub default oc version >= 4.0
-    oc_version: "4.14"
+    # Override the oc version, >= 4.0; e.g. 4.14
+    # Leave unset: the action selects the version that matches the cluster
 
     # Override repository to clone
     repository: ${{ github.repository }}
