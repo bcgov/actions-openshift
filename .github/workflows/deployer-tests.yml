@@ -73,13 +73,11 @@ jobs:
         include:
           - name: backend
             file: deployer/templates/backend.yml
-            oc_version: "4.18"
             overwrite: true
             # Fake secret for the leak check; & < $ get JSON-escaped, defeating log masking
             parameters: -p RANDOM_EXPRESSION='LeakCanary7f3a&x<y$z'
           - name: database
             file: deployer/templates/database.yml
-            oc_version: "4.18"
             overwrite: false
           - name: frontend
             file: deployer/templates/frontend.yml
@@ -87,7 +85,6 @@ jobs:
             overwrite: true
           - name: multi
             file: .github/tests/deployer/multi-deployment.yml
-            oc_version: "4.18"
             overwrite: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -67,8 +67,8 @@ Testing has only been done with public images (ghcr.io, hub.docker.com) so far.
     # Defaults to the default branch, usually `main`
     base: ${{ github.event.repository.default_branch }}
 
-    # Override default OpenShift CLI (oc) version, >= 4.0
-    oc_version: "4.18"
+    # Override the OpenShift CLI (oc) version; e.g. 4.13
+    # Leave unset: the action selects the version that matches the cluster
 
     # Repository to clone and process
     # Useful for consuming other repos, defaults to the current one

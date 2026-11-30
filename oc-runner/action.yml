@@ -60,9 +60,11 @@ inputs:
     default: ${{ github.event.repository.default_branch }}
   oc_version:
     description: |
-      Override oc version, >= 4.0
+      Override the oc version, >= 4.0. Leave unset: this action selects the
+      version that matches the cluster, so a cluster upgrade only changes the action.
+      For edge cases only.
       Example: 4.18
-    default: "4.18"
+    default: ""
     pattern: '^4\.[0-9]+$'
   repository:
     description: |
@@ -131,12 +133,15 @@ runs:
       shell: bash
       env:
         INPUT_DEBUG: ${{ inputs.debug }}
+        INPUT_OC_VERSION: ${{ inputs.oc_version }}
         SHARED_INPUTS: ${{ github.action_path }}/../shared/inputs.sh
       run: |
         # shellcheck source=/dev/null
         source "$SHARED_INPUTS"
         debug="$(input_debug "$INPUT_DEBUG")" || { echo "$debug"; exit 1; }
         echo "debug=${debug}" >> "$GITHUB_OUTPUT"
+        # The one place the default oc version lives; callers that omit the input get this
+        echo "oc_version=${INPUT_OC_VERSION:-4.18}" >> "$GITHUB_OUTPUT"
 
     # Send triggers to diff action
     - id: diff
@@ -146,16 +151,16 @@ runs:
         base: ${{ inputs.base }}
 
     - name: Cache OpenShift CLI
-      if: steps.diff.outputs.triggered == 'true' && inputs.oc_version != 'latest'
+      if: steps.diff.outputs.triggered == 'true' && steps.inputs.outputs.oc_version != 'latest'
       uses: actions/cache@v6
       with:
         path: /usr/local/bin/oc
-        key: oc-cli-stable-${{ inputs.oc_version }}-${{ runner.os }}-${{ runner.arch }}
+        key: oc-cli-stable-${{ steps.inputs.outputs.oc_version }}-${{ runner.os }}-${{ runner.arch }}
 
     - if: steps.diff.outputs.triggered == 'true'
       id: login
       env:
-        OC: ${{ format('stable-{0}', inputs.oc_version) }}
+        OC: ${{ format('stable-{0}', steps.inputs.outputs.oc_version) }}
         SERVER_URL: ${{ inputs.oc_server }}
         NAMESPACE: ${{ inputs.oc_namespace }}
         TOKEN_INPUT: ${{ inputs.oc_token }}
