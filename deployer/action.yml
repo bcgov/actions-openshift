@@ -73,6 +73,7 @@ inputs:
     description: |
       Override default OpenShift CLI (oc) version
       Example: 4.16
+    default: "4.18"
     pattern: '^4\.[0-9]+$'
   repository:
     description: |
@@ -152,6 +153,7 @@ runs:
         oc_namespace: ${{ inputs.oc_namespace }}
         oc_token: ${{ inputs.oc_token }}
         oc_server: ${{ inputs.oc_server }}
+        oc_version: ${{ inputs.oc_version }}
         repository: ${{ inputs.repository }}
         triggers: ${{ inputs.triggers }}
         token: ${{ inputs.token }}
