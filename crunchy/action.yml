@@ -106,7 +106,7 @@ inputs:
     description: 'Force cleanup of the database'
     default: 'false'
     required: false
-  directory:
+  working_directory:
     description: 'Chart directory inside repository; used only when repository is set'
     default: 'charts/crunchy'
     required: false
@@ -323,7 +323,7 @@ runs:
         EVENT_NAME: ${{ github.event_name }}
         EVENT_NUMBER: ${{ github.event.number }}
         GITHUB_TOKEN: ${{ inputs.token }}
-        DIRECTORY: ${{ inputs.directory }}
+        DIRECTORY: ${{ inputs.working_directory }}
         REPO_NAME: ${{ github.event.repository.name }}
         TRIGGERED: ${{ steps.triggers.outputs.triggered }}
         S3_ACCESS_KEY: ${{ inputs.s3_access_key }}
