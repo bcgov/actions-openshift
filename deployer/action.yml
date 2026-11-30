@@ -16,13 +16,11 @@ inputs:
       OpenShift namespace
       Example: abc123-dev, abc123-test, abc123-prod
     required: true
-    pattern: "^[a-z0-9]{6}-(dev|test|prod|tools)$"
   oc_server:
     description: |
       OpenShift server URL with port
       Example: https://api.silver.devops.gov.bc.ca:6443
     required: true
-    pattern: '^https:\/\/.*:6443$'
   oc_token:
     description: |
       OpenShift access token for authentication
@@ -75,13 +73,11 @@ inputs:
       that matches the cluster. For edge cases only.
       Example: 4.16
     default: ""
-    pattern: '^4\.[0-9]+$'
   repository:
     description: |
       Specify a different repo to clone
       Example: bcgov/quickstart-openshift
     default: ${{ github.repository }}
-    pattern: "^[a-zA-Z0-9-_]+/[a-zA-Z0-9-_]+$"
   token:
     description: 'Authentication token (defaults to github.token; override with PAT if needed).'
     default: ${{ github.token }}
@@ -109,6 +105,7 @@ runs:
         INPUT_DEBUG: ${{ inputs.debug }}
         INPUT_OVERWRITE: ${{ inputs.overwrite }}
         INPUT_LITE_MODE: ${{ inputs.lite_mode }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
         SHARED_INPUTS: ${{ github.action_path }}/../shared/inputs.sh
       run: |
         # shellcheck source=/dev/null
@@ -116,6 +113,8 @@ runs:
         debug="$(input_debug "$INPUT_DEBUG")" || { echo "$debug"; exit 1; }
         overwrite="$(input_bool overwrite "$INPUT_OVERWRITE" true)" || { echo "$overwrite"; exit 1; }
         lite_mode="$(input_bool lite_mode "$INPUT_LITE_MODE" false)" || { echo "$lite_mode"; exit 1; }
+        # Empty passes; oc-runner checks the namespace, server, repository and oc_version it receives
+        out="$(input_match timeout "$INPUT_TIMEOUT" '^[0-9]+[mhs]$' 15m)" || { echo "$out"; exit 1; }
         {
           echo "debug=${debug}"
           echo "overwrite=${overwrite}"

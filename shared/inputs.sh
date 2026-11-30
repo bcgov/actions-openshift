@@ -6,7 +6,7 @@
 #   enum:  one of the listed values, any case
 #   debug: the debug input, or RUNNER_DEBUG=1 (a re-run with debug logging)
 # Source it, then call: input_list NAME VALUE | input_bool NAME VALUE DEFAULT |
-# input_enum NAME VALUE "a b c" DEFAULT | input_debug VALUE. Errors print an annotation and return 1.
+# input_enum NAME VALUE "a b c" DEFAULT | input_match NAME VALUE REGEX EXAMPLE | input_debug VALUE. Errors print an annotation and return 1.
 
 _input_strip_quotes() {
   local s="$1"
@@ -108,6 +108,17 @@ input_enum() {
     [ "$v" = "$a" ] && { echo "$v"; return 0; }
   done
   echo "::error title=${name}: unsupported value::Invalid ${name} input: ${2:-}. Use one of: ${allowed// /, }."
+  return 1
+}
+
+# Format check. Empty passes: a missing required value is reported where it is needed.
+# Otherwise the whole value must match the regex, or an annotation is printed and 1 returned.
+# input_match NAME VALUE REGEX EXAMPLE
+input_match() {
+  local name="$1" v="${2:-}" re="$3" example="$4"
+  [ -n "$v" ] || return 0
+  if [[ "$v" =~ $re ]]; then echo "$v"; return 0; fi
+  echo "::error title=${name}: invalid format::Invalid ${name} input: ${v//[^[:print:]]/?}. Use a value like ${example}."
   return 1
 }
 

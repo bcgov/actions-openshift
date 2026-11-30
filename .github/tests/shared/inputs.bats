@@ -73,3 +73,37 @@ setup() {
   done
   [ "$checked" -gt 0 ]
 }
+
+@test "match: empty passes, a matching value is echoed, anything else fails with an annotation" {
+  run input_match oc_namespace '' '^[a-z0-9]{6}-(dev|test|prod|tools)$' abc123-dev
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  [ "$(input_match oc_namespace abc123-tools '^[a-z0-9]{6}-(dev|test|prod|tools)$' abc123-dev)" = abc123-tools ]
+  run input_match oc_namespace abc123-stage '^[a-z0-9]{6}-(dev|test|prod|tools)$' abc123-dev
+  [ "$status" -eq 1 ]
+  [[ "$output" == "::error title=oc_namespace: invalid format::"*"abc123-stage"*"abc123-dev"* ]]
+}
+
+@test "match: a newline cannot smuggle a second line past the pattern" {
+  run input_match oc_version $'4.18\ndebug=true' '^(latest|4\.[0-9]+)$' 4.18
+  [ "$status" -eq 1 ]
+  [[ "$output" != *$'\n'debug=true* ]]
+}
+
+@test "match: the formats oc-runner enforces accept real values and reject near misses" {
+  ok() { input_match "$@" >/dev/null; }
+  ok oc_server https://api.silver.devops.gov.bc.ca:6443 '^https://.*:6443$' x
+  ! ok oc_server http://api.silver.devops.gov.bc.ca:6443 '^https://.*:6443$' x
+  ! ok oc_server https://api.silver.devops.gov.bc.ca '^https://.*:6443$' x
+  ok repository bcgov/quickstart-openshift '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' x
+  ok repository bcgov/foo.bar '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' x
+  ! ok repository bcgov '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' x
+  ok timeout 90s '^[0-9]+[mhs]$' x
+  ! ok timeout 10 '^[0-9]+[mhs]$' x
+  ok cronjob_tail -1 '^(-1|[0-9]+)$' x
+  ok cronjob_tail 100 '^(-1|[0-9]+)$' x
+  ! ok cronjob_tail -2 '^(-1|[0-9]+)$' x
+  ok oc_version latest '^(latest|4\.[0-9]+)$' x
+  ok oc_version 4.9 '^(latest|4\.[0-9]+)$' x
+  ! ok oc_version 4.18.3 '^(latest|4\.[0-9]+)$' x
+}
