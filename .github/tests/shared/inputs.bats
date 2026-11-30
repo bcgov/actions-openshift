@@ -91,19 +91,21 @@ setup() {
 }
 
 @test "match: the formats oc-runner enforces accept real values and reject near misses" {
+  # Negated commands are exempt from errexit in bash, so a rejection check must return 1 itself
   ok() { input_match "$@" >/dev/null; }
+  bad() { if input_match "$@" >/dev/null; then echo "accepted but should be rejected: $*"; return 1; fi; }
   ok oc_server https://api.silver.devops.gov.bc.ca:6443 '^https://.*:6443$' x
-  ! ok oc_server http://api.silver.devops.gov.bc.ca:6443 '^https://.*:6443$' x
-  ! ok oc_server https://api.silver.devops.gov.bc.ca '^https://.*:6443$' x
+  bad oc_server http://api.silver.devops.gov.bc.ca:6443 '^https://.*:6443$' x
+  bad oc_server https://api.silver.devops.gov.bc.ca '^https://.*:6443$' x
   ok repository bcgov/quickstart-openshift '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' x
   ok repository bcgov/foo.bar '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' x
-  ! ok repository bcgov '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' x
+  bad repository bcgov '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' x
   ok timeout 90s '^[0-9]+[mhs]$' x
-  ! ok timeout 10 '^[0-9]+[mhs]$' x
+  bad timeout 10 '^[0-9]+[mhs]$' x
   ok cronjob_tail -1 '^(-1|[0-9]+)$' x
   ok cronjob_tail 100 '^(-1|[0-9]+)$' x
-  ! ok cronjob_tail -2 '^(-1|[0-9]+)$' x
+  bad cronjob_tail -2 '^(-1|[0-9]+)$' x
   ok oc_version latest '^(latest|4\.[0-9]+)$' x
   ok oc_version 4.9 '^(latest|4\.[0-9]+)$' x
-  ! ok oc_version 4.18.3 '^(latest|4\.[0-9]+)$' x
+  bad oc_version 4.18.3 '^(latest|4\.[0-9]+)$' x
 }
