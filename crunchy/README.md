@@ -141,7 +141,6 @@ The action accepts the following inputs:
 | `standby_enabled` | Deploy as a standby that follows `standby_repo_name` (needs S3 / repo2) | false |
 | `standby_repo_name` | pgBackRest repo the standby follows | repo2 |
 | `shutdown` | Scale workloads to zero for failover (Services/Volumes remain) | false |
-| `environment` | Environment name (omit for PRs) | |
 | `triggers` | Paths used to trigger a deployment (e.g., ./backend/ ./frontend/) | |
 | `oc_server` | OpenShift server URL with port (required) | |
 | `s3_access_key` | S3 access key for backups | |
@@ -236,7 +235,6 @@ jobs:
         with:
           oc_namespace: ${{ secrets.OC_NAMESPACE }}
           oc_token: ${{ secrets.OC_TOKEN }}
-          environment: ${{ inputs.environment }}
           values_file: charts/crunchy/values.yml
           triggers: ${{ inputs.triggers }}
           # token: ${{ secrets.GITHUB_TOKEN }}  # Optional; needed for private repositories (defaults to github.token)
@@ -271,7 +269,6 @@ jobs:
         with:
           oc_namespace: ${{ secrets.OC_NAMESPACE }}
           oc_token: ${{ secrets.OC_TOKEN }}
-          environment: ${{ inputs.environment }}
           values_file: charts/crunchy/values.yml
           triggers: ${{ inputs.triggers }}
           # token: ${{ secrets.GITHUB_TOKEN }}  # Optional; specify a custom token/PAT if not using standard inheritance (defaults to github.token)
