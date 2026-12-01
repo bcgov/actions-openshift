@@ -11,9 +11,6 @@ inputs:
     required: true
 
   # Typical / recommended
-  environment:
-    description: 'Environment name; omit for PRs'
-    required: false
   triggers:
     description: |
       Paths used to trigger a deployment (one path per line).
