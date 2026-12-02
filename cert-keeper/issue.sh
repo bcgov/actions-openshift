@@ -12,7 +12,7 @@ KEY_TYPE="${KEY_TYPE:-rsa2048}"
 TIMEOUT="${TIMEOUT:-300}"
 OUT_DIR="${OUT_DIR:-${RUNNER_TEMP:-/tmp}/cert-keeper}"
 # Pinned image; override only for mirrors
-LEGO_IMAGE="${LEGO_IMAGE:-docker.io/goacme/lego:v5.6.0@sha256:6f1583fc026a455ea46a7a5858c576105bb69c2e2de69db391cab7f14750350c}"
+LEGO_IMAGE="${LEGO_IMAGE:-docker.io/goacme/lego:v5.8.2@sha256:35bc1a435059c2404229a97485668e74c1152dd0233fbe896bfc18c3961e6392}"
 OC="${OC:-oc}"
 RETRY_DELAY="${RETRY_DELAY:-10}"
 # How long to keep retrying the PEM copy, and the Pod outlives it: the API can
