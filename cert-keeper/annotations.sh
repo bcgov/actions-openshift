@@ -49,6 +49,6 @@ parse_annotations() {
       return 1
     fi
     seen["$key"]=1
-    jq -rn --arg k "$key" --arg v "$val" '"    \($k): \($v | tojson)"'
+    jq -rn --arg k "$key" --arg v "$val" '"    \($k | tojson): \($v | tojson)"'
   done <<< "$parsed"
 }

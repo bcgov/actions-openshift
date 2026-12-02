@@ -265,14 +265,18 @@ provision() {
     'haproxy.router.openshift.io/timeout=300s' \
     "'example.com/note=say \"hi\": 300'" \
     'example.com/flag=true' \
+    'null=value' \
+    '01=leading-zero' \
     'example.com/empty=')" \
     provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
   [ "$status" -eq 0 ]
   grep -Fx '  annotations:' "${D}/route.yml"
-  grep -Fx '    haproxy.router.openshift.io/timeout: "300s"' "${D}/route.yml"
-  grep -Fx '    example.com/note: "say \"hi\": 300"' "${D}/route.yml"
-  grep -Fx '    example.com/flag: "true"' "${D}/route.yml"
-  grep -Fx '    example.com/empty: ""' "${D}/route.yml"
+  grep -Fx '    "haproxy.router.openshift.io/timeout": "300s"' "${D}/route.yml"
+  grep -Fx '    "example.com/note": "say \"hi\": 300"' "${D}/route.yml"
+  grep -Fx '    "example.com/flag": "true"' "${D}/route.yml"
+  grep -Fx '    "null": "value"' "${D}/route.yml"
+  grep -Fx '    "01": "leading-zero"' "${D}/route.yml"
+  grep -Fx '    "example.com/empty": ""' "${D}/route.yml"
 }
 
 @test "invalid route annotations fail with error and summary" {

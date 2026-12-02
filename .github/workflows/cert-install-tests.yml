@@ -160,7 +160,7 @@ jobs:
           grep -q '^    certificate: |' /tmp/route.yml
           grep -q '^    key: |' /tmp/route.yml
           grep -q '^  annotations:$' /tmp/route.yml
-          grep -q '^    haproxy.router.openshift.io/timeout: "300s"$' /tmp/route.yml
+          grep -q '^    "haproxy.router.openshift.io/timeout": "300s"$' /tmp/route.yml
           if grep -q '^  caCertificate:' /tmp/route.yml; then
             echo "caCertificate was written as a spec sibling"
             exit 1
