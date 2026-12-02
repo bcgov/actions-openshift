@@ -105,7 +105,9 @@ parse_inputs() {
     in_run && /^    - / { exit }
     in_run { sub(/^        /, ""); print }
   ' "${BATS_TEST_DIRNAME}/../../../cert-keeper/action.yml" > "$script"
-  SHARED_INPUTS="${BATS_TEST_DIRNAME}/../../../shared/inputs.sh" bash "$script"
+  SHARED_INPUTS="${BATS_TEST_DIRNAME}/../../../shared/inputs.sh" \
+    ANNOTATIONS_HELPER="${BATS_TEST_DIRNAME}/../../../cert-keeper/annotations.sh" \
+    bash "$script"
 }
 
 @test "parse inputs: default ACME mode sets supplied=false and dry_run=false" {
@@ -135,4 +137,20 @@ parse_inputs() {
   INPUT_CA="" INPUT_FORCE="" INPUT_DRY_RUN="true" HAS_CERT=false HAS_KEY=false HAS_CA=false run parse_inputs
   [ "$status" -eq 1 ]
   [[ "$output" == *"::error title=dry_run: requires pre-supplied certificate::"* ]]
+}
+
+@test "parse inputs: valid annotations pass and invalid annotations fail early" {
+  INPUT_CA="" INPUT_FORCE="" INPUT_DRY_RUN="" INPUT_ANNOTATIONS=$'haproxy.router.openshift.io/timeout=300s\napp.example.com/note=ok' \
+    HAS_CERT=false HAS_KEY=false HAS_CA=false run parse_inputs
+  [ "$status" -eq 0 ]
+
+  INPUT_CA="" INPUT_FORCE="" INPUT_DRY_RUN="" INPUT_ANNOTATIONS="haproxy.router.openshift.io/timeout: 300s" \
+    HAS_CERT=false HAS_KEY=false HAS_CA=false run parse_inputs
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"::error title=annotations: list format::"* ]]
+
+  INPUT_CA="" INPUT_FORCE="" INPUT_DRY_RUN="" INPUT_ANNOTATIONS="not-a-pair" \
+    HAS_CERT=false HAS_KEY=false HAS_CA=false run parse_inputs
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"::error title=annotations: invalid format::"* ]]
 }
