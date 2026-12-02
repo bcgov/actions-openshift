@@ -107,6 +107,16 @@ fi
 [ -n "${TLS_PRIVATE_KEY:-}" ] || die "TLS_PRIVATE_KEY or TLS_PRIVATE_KEY_FILE is required"
 [ -n "${TLS_CA_CERTIFICATE:-}" ] || die "TLS_CA_CERTIFICATE or TLS_CA_CERTIFICATE_FILE is required"
 
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/annotations.sh"
+if ! ANNOTATIONS_YAML="$(parse_annotations "${ROUTE_ANNOTATIONS:-}")"; then
+  echo "$ANNOTATIONS_YAML"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    printf '%s\n' "### Route TLS" "" "- dry_run=${DRY_RUN}. Failed: Invalid annotations input." >> "$GITHUB_STEP_SUMMARY"
+  fi
+  exit 1
+fi
+
 umask 077
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
@@ -197,6 +207,12 @@ apiVersion: route.openshift.io/v1
 kind: Route
 metadata:
   name: ${ROUTE_NAME}
+EOF
+  if [ -n "$ANNOTATIONS_YAML" ]; then
+    echo "  annotations:"
+    printf '%s\n' "$ANNOTATIONS_YAML"
+  fi
+  cat <<EOF
 spec:
   host: ${ROUTE_HOST}
   to:

@@ -47,6 +47,7 @@ jobs:
           base: ${{ steps.base.outputs.sha || github.event.before }}
           triggers: |
             cert-keeper/action.yml
+            cert-keeper/annotations.sh
             cert-keeper/decide.sh
             cert-keeper/install.sh
             cert-keeper/issue.sh
@@ -132,6 +133,8 @@ jobs:
           ROUTE_HOST: myapp.bcgov.ca
           ROUTE_NAME: my-test-route
           TARGET_SERVICE: my-test-service
+          ROUTE_ANNOTATIONS: |
+            haproxy.router.openshift.io/timeout=300s
           TLS_CERTIFICATE_FILE: ${{ runner.temp }}/tls/leaf.pem
           TLS_PRIVATE_KEY_FILE: ${{ runner.temp }}/tls/leaf.key
           TLS_CA_CERTIFICATE_FILE: ${{ runner.temp }}/tls/ca.pem
@@ -156,6 +159,8 @@ jobs:
           grep -q '^    caCertificate: |' /tmp/route.yml
           grep -q '^    certificate: |' /tmp/route.yml
           grep -q '^    key: |' /tmp/route.yml
+          grep -q '^  annotations:$' /tmp/route.yml
+          grep -q '^    haproxy.router.openshift.io/timeout: "300s"$' /tmp/route.yml
           if grep -q '^  caCertificate:' /tmp/route.yml; then
             echo "caCertificate was written as a spec sibling"
             exit 1

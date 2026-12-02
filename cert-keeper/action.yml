@@ -14,6 +14,10 @@ inputs:
   target_service:
     description: "Service the Route sends traffic to."
     required: true
+  annotations:
+    description: "Optional Route metadata.annotations, one key=value per line (e.g. haproxy.router.openshift.io/timeout=300s)."
+    required: false
+    default: ""
   ca:
     description: "Certificate authority: letsencrypt (browser-trusted, rate limited) or letsencrypt-staging (untrusted test CA)."
     required: false
@@ -87,16 +91,21 @@ runs:
         INPUT_CA: ${{ inputs.ca }}
         INPUT_FORCE: ${{ inputs.force }}
         INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        INPUT_ANNOTATIONS: ${{ inputs.annotations }}
         HAS_CERT: ${{ inputs.tls_certificate != '' }}
         HAS_KEY: ${{ inputs.tls_private_key != '' }}
         HAS_CA: ${{ inputs.tls_ca_certificate != '' }}
         SHARED_INPUTS: ${{ github.action_path }}/../shared/inputs.sh
+        ANNOTATIONS_HELPER: ${{ github.action_path }}/annotations.sh
       run: |
         # shellcheck source=/dev/null
         source "$SHARED_INPUTS"
+        # shellcheck source=/dev/null
+        source "$ANNOTATIONS_HELPER"
         ca="$(input_enum ca "$INPUT_CA" "letsencrypt letsencrypt-staging" letsencrypt)" || { echo "$ca"; exit 1; }
         force="$(input_bool force "$INPUT_FORCE" false)" || { echo "$force"; exit 1; }
         dry_run="$(input_bool dry_run "$INPUT_DRY_RUN" false)" || { echo "$dry_run"; exit 1; }
+        annotations_err="$(parse_annotations "$INPUT_ANNOTATIONS")" || { echo "$annotations_err"; exit 1; }
         missing=()
         [ "${HAS_CERT:-false}" = "true" ] || missing+=(tls_certificate)
         [ "${HAS_KEY:-false}" = "true" ] || missing+=(tls_private_key)
@@ -200,6 +209,7 @@ runs:
         ROUTE_HOST: ${{ inputs.hostname }}
         ROUTE_NAME: ${{ inputs.route_name }}
         TARGET_SERVICE: ${{ inputs.target_service }}
+        ROUTE_ANNOTATIONS: ${{ inputs.annotations }}
         TLS_CERTIFICATE: ${{ inputs.tls_certificate || steps.issue.outputs.tls_certificate }}
         TLS_PRIVATE_KEY: ${{ inputs.tls_private_key || steps.issue.outputs.tls_private_key }}
         TLS_CA_CERTIFICATE: ${{ inputs.tls_ca_certificate || steps.issue.outputs.tls_ca_certificate }}

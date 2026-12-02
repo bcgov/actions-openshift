@@ -77,6 +77,7 @@ provision() {
     ROUTE_HOST="${ROUTE_HOST_OVERRIDE:-app.example.gov.bc.ca}" \
     ROUTE_NAME=app-vanity \
     TARGET_SERVICE=app \
+    ROUTE_ANNOTATIONS="${ROUTE_ANNOTATIONS-}" \
     TLS_CERTIFICATE_FILE="$1" \
     TLS_PRIVATE_KEY_FILE="$2" \
     TLS_CA_CERTIFICATE_FILE="$3" \
@@ -253,4 +254,40 @@ provision() {
   [ "$status" -ne 0 ]
   [ "$(grep -c '^apply ' "$OC_LOG")" -eq 1 ]
   [[ "$output" == *"Forbidden"* ]]
+}
+
+@test "route omits annotations when unset and renders valid annotations as YAML strings" {
+  provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
+  [ "$status" -eq 0 ]
+  ! grep -q '^  annotations:' "${D}/route.yml"
+
+  ROUTE_ANNOTATIONS="$(printf '%s\n' \
+    'haproxy.router.openshift.io/timeout=300s' \
+    "'example.com/note=say \"hi\": 300'" \
+    'example.com/flag=true' \
+    'example.com/empty=')" \
+    provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
+  [ "$status" -eq 0 ]
+  grep -Fx '  annotations:' "${D}/route.yml"
+  grep -Fx '    haproxy.router.openshift.io/timeout: "300s"' "${D}/route.yml"
+  grep -Fx '    example.com/note: "say \"hi\": 300"' "${D}/route.yml"
+  grep -Fx '    example.com/flag: "true"' "${D}/route.yml"
+  grep -Fx '    example.com/empty: ""' "${D}/route.yml"
+}
+
+@test "invalid route annotations fail with error and summary" {
+  export GITHUB_STEP_SUMMARY="${D}/summary.md"
+  for bad in \
+    "no-equals" \
+    "bad key/name=1" \
+    "=missing-key" \
+    "kubectl.kubernetes.io/last-applied-configuration=x" \
+    $'a=1\na=2' \
+    "a=1, b=2"; do
+    : > "$GITHUB_STEP_SUMMARY"
+    ROUTE_ANNOTATIONS="$bad" provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"::error title=annotations:"* ]]
+    grep -F 'Invalid annotations input.' "$GITHUB_STEP_SUMMARY"
+  done
 }
