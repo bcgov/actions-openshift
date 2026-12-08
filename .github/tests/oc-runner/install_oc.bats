@@ -1,0 +1,125 @@
+#!/usr/bin/env bats
+# oc-runner install_oc.sh: mirror channel fallback and the pinned, checksummed last resort.
+# wget and sha256sum are stubbed; tar is real, against a fake archive holding an "oc" file.
+
+setup() {
+  SCRIPT="${BATS_TEST_DIRNAME}/../../../oc-runner/scripts/install_oc.sh"
+  STUBS="${BATS_TEST_TMPDIR}/bin"
+  WORK="${BATS_TEST_TMPDIR}/work"
+  mkdir -p "$STUBS" "$WORK" "${BATS_TEST_TMPDIR}/src"
+  echo fake-oc > "${BATS_TEST_TMPDIR}/src/oc"
+  tar -czf "${BATS_TEST_TMPDIR}/fake.tar.gz" -C "${BATS_TEST_TMPDIR}/src" oc
+  export SCRIPT STUBS WORK
+  export PATH="${STUBS}:${PATH}"
+  export FAKE_ARCHIVE="${BATS_TEST_TMPDIR}/fake.tar.gz"
+  export WGET_CALLS="${BATS_TEST_TMPDIR}/wget_calls"
+  : > "$WGET_CALLS"
+  export OC_VERSION=4.18
+  # Space-separated mirror paths (channel or release) that download; anything else fails like a 404
+  export STUB_OK="stable-4.18"
+  export STUB_SHA=ok
+
+  cat > "${STUBS}/wget" <<'STUB'
+#!/usr/bin/env bash
+out="" url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -qO) out="$2"; shift ;;
+    https://*) url="$1" ;;
+  esac
+  shift
+done
+echo "$url" >> "$WGET_CALLS"
+path="${url#https://mirror.openshift.com/pub/openshift-v4/clients/ocp/}"
+path="${path%%/*}"
+for ok in $STUB_OK; do
+  if [ "$ok" = "$path" ]; then cp "$FAKE_ARCHIVE" "$out"; exit 0; fi
+done
+: > "$out"
+exit 8
+STUB
+  cat > "${STUBS}/sha256sum" <<'STUB'
+#!/usr/bin/env bash
+cat > /dev/null
+[ "$STUB_SHA" = ok ]
+STUB
+  chmod +x "${STUBS}/wget" "${STUBS}/sha256sum"
+}
+
+run_script() {
+  run bash -c 'cd "$WORK" && "$SCRIPT" 2>&1'
+}
+
+@test "stable channel works: one download, oc installed, archive removed" {
+  run_script
+  [ "$status" -eq 0 ]
+  [ "$(cat "${WORK}/oc")" = fake-oc ]
+  [ ! -e "${WORK}/oc.tar.gz" ]
+  [ "$(wc -l < "$WGET_CALLS")" -eq 1 ]
+  grep -qx 'https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable-4.18/openshift-client-linux.tar.gz' "$WGET_CALLS"
+  [[ "$output" != *"::warning"* ]]
+}
+
+@test "stable channel missing: falls back to fast with a warning" {
+  export STUB_OK="fast-4.18"
+  run_script
+  [ "$status" -eq 0 ]
+  [ "$(cat "${WORK}/oc")" = fake-oc ]
+  [[ "$output" == *"::warning::OpenShift CLI download failed: https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable-4.18/"* ]]
+  [[ "$output" == *"Installed OpenShift CLI from fast-4.18"* ]]
+  [ "$(wc -l < "$WGET_CALLS")" -eq 2 ]
+}
+
+@test "stable and fast missing: falls back to latest" {
+  export STUB_OK="latest-4.18"
+  run_script
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Installed OpenShift CLI from latest-4.18"* ]]
+  [ "$(wc -l < "$WGET_CALLS")" -eq 3 ]
+}
+
+@test "every channel missing: pinned release with checksum and a titled warning" {
+  export STUB_OK="4.18.62"
+  run_script
+  [ "$status" -eq 0 ]
+  [ "$(cat "${WORK}/oc")" = fake-oc ]
+  [[ "$output" == *"::warning title=oc fallback::No oc 4.18 channel could be downloaded; using pinned oc 4.18.62"* ]]
+  grep -qx 'https://mirror.openshift.com/pub/openshift-v4/clients/ocp/4.18.62/openshift-client-linux.tar.gz' "$WGET_CALLS"
+  [ "$(wc -l < "$WGET_CALLS")" -eq 4 ]
+}
+
+@test "pinned release fails its checksum: error, nothing installed" {
+  export STUB_OK="4.18.62" STUB_SHA=bad
+  run_script
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"::error::Pinned OpenShift CLI 4.18.62 failed its sha256 check."* ]]
+  [ ! -e "${WORK}/oc" ]
+  [ ! -e "${WORK}/oc.tar.gz" ]
+}
+
+@test "every source fails: one error naming them all" {
+  export STUB_OK=""
+  run_script
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"::error::Failed to download OpenShift CLI from every source (stable-4.18 fast-4.18 latest-4.18, 4.18.62)."* ]]
+  [ ! -e "${WORK}/oc" ]
+  [ ! -e "${WORK}/oc.tar.gz" ]
+}
+
+@test "latest uses the unversioned channels" {
+  export OC_VERSION=latest STUB_OK="fast"
+  run_script
+  [ "$status" -eq 0 ]
+  diff "$WGET_CALLS" - <<EOF
+https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable/openshift-client-linux.tar.gz
+https://mirror.openshift.com/pub/openshift-v4/clients/ocp/fast/openshift-client-linux.tar.gz
+EOF
+}
+
+@test "bad OC_VERSION fails before any download" {
+  export OC_VERSION="4.18; rm -rf /"
+  run_script
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"::error::Invalid OC_VERSION"* ]]
+  [ ! -s "$WGET_CALLS" ]
+}

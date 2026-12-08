@@ -165,7 +165,7 @@ runs:
     - if: steps.diff.outputs.triggered == 'true'
       id: login
       env:
-        OC: ${{ format('stable-{0}', steps.inputs.outputs.oc_version) }}
+        OC_VERSION: ${{ steps.inputs.outputs.oc_version }}
         SERVER_URL: ${{ inputs.oc_server }}
         NAMESPACE: ${{ inputs.oc_namespace }}
         TOKEN_INPUT: ${{ inputs.oc_token }}
