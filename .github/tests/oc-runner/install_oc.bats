@@ -73,9 +73,10 @@ run_script() {
   run_script
   [ "$status" -eq 0 ]
   [ "$(cat "${WORK}/oc")" = fake-oc ]
-  [[ "$output" == *"::warning::OpenShift CLI download failed: https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable-4.18/"* ]]
+  [[ "$output" == *"::warning::OpenShift CLI download or extract failed: https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable-4.18/"* ]]
   [[ "$output" == *"Installed OpenShift CLI from fast-4.18"* ]]
   [ "$(wc -l < "$WGET_CALLS")" -eq 2 ]
+  grep -qx 'pinned=false' "$GITHUB_OUTPUT"
 }
 
 @test "stable and fast missing: falls back to latest" {
@@ -84,6 +85,7 @@ run_script() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"Installed OpenShift CLI from latest-4.18"* ]]
   [ "$(wc -l < "$WGET_CALLS")" -eq 3 ]
+  grep -qx 'pinned=false' "$GITHUB_OUTPUT"
 }
 
 @test "every channel missing: pinned release with checksum and a titled warning" {
@@ -125,6 +127,7 @@ run_script() {
   [ "$(cat "${WORK}/oc")" = fake-oc ]
   [[ "$output" == *"Installed OpenShift CLI from fast-4.18"* ]]
   [ ! -e "${WORK}/oc.tar.gz" ]
+  grep -qx 'pinned=false' "$GITHUB_OUTPUT"
 }
 
 @test "latest uses the unversioned channels" {

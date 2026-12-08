@@ -49,7 +49,7 @@ for channel in "${channels[@]}"; do
     echo "Installed OpenShift CLI from ${channel}"
     exit 0
   fi
-  echo "::warning::OpenShift CLI download failed: ${url}"
+  echo "::warning::OpenShift CLI download or extract failed: ${url}"
 done
 
 url="${MIRROR}/${PINNED_VERSION}/openshift-client-linux.tar.gz"
