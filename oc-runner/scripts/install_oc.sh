@@ -45,13 +45,13 @@ fetch() {
 if [ "${TRY_CLUSTER_CONSOLE:-false}" = true ] && [[ "${SERVER_URL:-}" =~ ^https://api\.([a-z0-9-]+)\.devops\.gov\.bc\.ca(:[0-9]+)?/?$ ]]; then
   cluster="${BASH_REMATCH[1]}"
   console_url="https://downloads-openshift-console.apps.${cluster}.devops.gov.bc.ca/amd64/linux/oc.tar"
-  echo "Downloading OpenShift CLI from ${console_url}..."
+  echo "Downloading OpenShift CLI from ${console_url} (15s timeout, up to 3 tries; will fall back to mirror.openshift.com if unreachable)..."
   if fetch "${console_url}"; then
     echo "pinned=false" >> "$GITHUB_OUTPUT"
     echo "Installed OpenShift CLI from ${cluster} console"
     exit 0
   fi
-  echo "::warning::OpenShift CLI download or extract failed: ${console_url}"
+  echo "::warning::Cluster console download failed (${console_url}); falling back to mirror.openshift.com (${OC_VERSION})."
 fi
 
 for channel in "${channels[@]}"; do

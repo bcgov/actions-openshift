@@ -161,7 +161,7 @@ EOF
   run_script
   [ "$status" -eq 0 ]
   [ "$(cat "${WORK}/oc")" = fake-oc ]
-  [[ "$output" == *"::warning::OpenShift CLI download or extract failed: https://downloads-openshift-console.apps.silver.devops.gov.bc.ca/amd64/linux/oc.tar"* ]]
+  [[ "$output" == *"::warning::Cluster console download failed (https://downloads-openshift-console.apps.silver.devops.gov.bc.ca/amd64/linux/oc.tar); falling back to mirror.openshift.com (4.18)."* ]]
   [[ "$output" == *"Installed OpenShift CLI from fast-4.18"* ]]
   grep -qx 'pinned=false' "$GITHUB_OUTPUT"
 }
