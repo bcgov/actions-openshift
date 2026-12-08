@@ -155,9 +155,11 @@ runs:
         triggers: ${{ inputs.triggers }}
         base: ${{ inputs.base }}
 
-    - name: Cache OpenShift CLI
+    # Key unchanged from the single actions/cache step, so existing caches still hit
+    - name: Restore OpenShift CLI
+      id: oc_cache
       if: steps.diff.outputs.triggered == 'true' && steps.inputs.outputs.oc_version != 'latest'
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: /usr/local/bin/oc
         key: oc-cli-stable-${{ steps.inputs.outputs.oc_version }}-${{ runner.os }}-${{ runner.arch }}
@@ -165,7 +167,7 @@ runs:
     - if: steps.diff.outputs.triggered == 'true'
       id: login
       env:
-        OC: ${{ format('stable-{0}', steps.inputs.outputs.oc_version) }}
+        OC_VERSION: ${{ steps.inputs.outputs.oc_version }}
         SERVER_URL: ${{ inputs.oc_server }}
         NAMESPACE: ${{ inputs.oc_namespace }}
         TOKEN_INPUT: ${{ inputs.oc_token }}
@@ -175,6 +177,18 @@ runs:
       run: |
         # Input gate, API pre-flight, oc install and login; reports blocked runner IPs and outages
         "${ACTION_PATH}/scripts/login.sh"
+
+    # Not when the pinned fallback was used: it may not match oc_version and would stick under its key
+    - name: Save OpenShift CLI
+      if: >-
+        steps.diff.outputs.triggered == 'true'
+        && steps.inputs.outputs.oc_version != 'latest'
+        && steps.oc_cache.outputs.cache-hit != 'true'
+        && steps.login.outputs.pinned == 'false'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /usr/local/bin/oc
+        key: ${{ steps.oc_cache.outputs.cache-primary-key }}
 
     - if: steps.diff.outputs.triggered == 'true'
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

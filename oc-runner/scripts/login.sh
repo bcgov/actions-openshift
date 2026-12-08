@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # oc-runner login: input gate, API pre-flight, oc install and service-account token login.
-# Env: SERVER_URL, NAMESPACE, TOKEN_INPUT, OC (mirror channel, e.g. stable-4.18).
+# Env: SERVER_URL, NAMESPACE, TOKEN_INPUT, OC_VERSION (4.N or latest; see install_oc.sh).
 # API connections per login: pre-flight /version, token request, oc version. The kubeconfig is
 # written locally, so there is no oc login or oc project round trip.
 # Writes blocked=true|false and unreachable=true|false to $GITHUB_OUTPUT.
@@ -89,22 +89,7 @@ fi
 
 # Install CLI Tool (into the working directory, /usr/local/bin in the action)
 if ! command -v oc &>/dev/null; then
-  URL="https://mirror.openshift.com/pub/openshift-v4/clients/ocp/${OC}/openshift-client-linux.tar.gz"
-  echo "Downloading OpenShift CLI from ${URL}..."
-
-  # Download the archive with timeout limits
-  if ! wget --timeout=15 --tries=3 "${URL}" -qO oc.tar.gz; then
-    echo "Error: Failed to download OpenShift CLI"
-    exit 1
-  fi
-
-  # Extract the oc binary
-  if ! tar -xzf oc.tar.gz oc; then
-    echo "Error: Failed to extract oc binary"
-    rm -f oc.tar.gz
-    exit 1
-  fi
-  rm -f oc.tar.gz
+  "$(dirname "${BASH_SOURCE[0]}")/install_oc.sh"
 fi
 
 # Kubeconfig for the minted pipeline token, written locally (no API calls), with the namespace set
@@ -190,6 +175,6 @@ while [ "$attempt" -le "$ATTEMPTS" ]; do
 done
 
 # Version for client, kustomize, server and Kubernetes; also the first authenticated call
-echo -e "\nInput Version: ${OC}"
+echo -e "\nInput Version: ${OC_VERSION}"
 oc version
 echo
