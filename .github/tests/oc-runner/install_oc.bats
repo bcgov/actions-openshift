@@ -9,9 +9,11 @@ setup() {
   mkdir -p "$STUBS" "$WORK" "${BATS_TEST_TMPDIR}/src"
   echo fake-oc > "${BATS_TEST_TMPDIR}/src/oc"
   tar -czf "${BATS_TEST_TMPDIR}/fake.tar.gz" -C "${BATS_TEST_TMPDIR}/src" oc
+  tar -cf "${BATS_TEST_TMPDIR}/fake.tar" -C "${BATS_TEST_TMPDIR}/src" oc
   export SCRIPT STUBS WORK
   export PATH="${STUBS}:${PATH}"
   export FAKE_ARCHIVE="${BATS_TEST_TMPDIR}/fake.tar.gz"
+  export FAKE_TAR="${BATS_TEST_TMPDIR}/fake.tar"
   export WGET_CALLS="${BATS_TEST_TMPDIR}/wget_calls"
   : > "$WGET_CALLS"
   export OC_VERSION=4.18
@@ -45,7 +47,10 @@ for bad in $STUB_HTML; do
   if [ "$bad" = "$path" ]; then echo '<html>File not found</html>' > "$out"; exit 0; fi
 done
 for ok in $STUB_OK; do
-  if [ "$ok" = "$path" ]; then cp "$FAKE_ARCHIVE" "$out"; exit 0; fi
+  if [ "$ok" = "$path" ]; then
+    if [ "$path" = console ]; then cp "$FAKE_TAR" "$out"; else cp "$FAKE_ARCHIVE" "$out"; fi
+    exit 0
+  fi
 done
 : > "$out"
 exit 8
