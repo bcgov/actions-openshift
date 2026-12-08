@@ -15,8 +15,12 @@ setup() {
   export WGET_CALLS="${BATS_TEST_TMPDIR}/wget_calls"
   : > "$WGET_CALLS"
   export OC_VERSION=4.18
+  export GITHUB_OUTPUT="${BATS_TEST_TMPDIR}/github_output"
+  : > "$GITHUB_OUTPUT"
   # Space-separated mirror paths (channel or release) that download; anything else fails like a 404
   export STUB_OK="stable-4.18"
+  # Mirror paths that answer 200 with a body that is not a tar.gz
+  export STUB_HTML=""
   export STUB_SHA=ok
 
   cat > "${STUBS}/wget" <<'STUB'
@@ -32,6 +36,9 @@ done
 echo "$url" >> "$WGET_CALLS"
 path="${url#https://mirror.openshift.com/pub/openshift-v4/clients/ocp/}"
 path="${path%%/*}"
+for bad in $STUB_HTML; do
+  if [ "$bad" = "$path" ]; then echo '<html>File not found</html>' > "$out"; exit 0; fi
+done
 for ok in $STUB_OK; do
   if [ "$ok" = "$path" ]; then cp "$FAKE_ARCHIVE" "$out"; exit 0; fi
 done
@@ -58,6 +65,7 @@ run_script() {
   [ "$(wc -l < "$WGET_CALLS")" -eq 1 ]
   grep -qx 'https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable-4.18/openshift-client-linux.tar.gz' "$WGET_CALLS"
   [[ "$output" != *"::warning"* ]]
+  grep -qx 'pinned=false' "$GITHUB_OUTPUT"
 }
 
 @test "stable channel missing: falls back to fast with a warning" {
@@ -86,6 +94,7 @@ run_script() {
   [[ "$output" == *"::warning title=oc fallback::No oc 4.18 channel could be downloaded; using pinned oc 4.18.62"* ]]
   grep -qx 'https://mirror.openshift.com/pub/openshift-v4/clients/ocp/4.18.62/openshift-client-linux.tar.gz' "$WGET_CALLS"
   [ "$(wc -l < "$WGET_CALLS")" -eq 4 ]
+  grep -qx 'pinned=true' "$GITHUB_OUTPUT"
 }
 
 @test "pinned release fails its checksum: error, nothing installed" {
@@ -93,7 +102,9 @@ run_script() {
   run_script
   [ "$status" -eq 1 ]
   [[ "$output" == *"::error::Pinned OpenShift CLI 4.18.62 failed its sha256 check."* ]]
+  [[ "$output" == *"::error::Failed to install OpenShift CLI from every source"* ]]
   [ ! -e "${WORK}/oc" ]
+  [ ! -s "$GITHUB_OUTPUT" ]
   [ ! -e "${WORK}/oc.tar.gz" ]
 }
 
@@ -101,8 +112,18 @@ run_script() {
   export STUB_OK=""
   run_script
   [ "$status" -eq 1 ]
-  [[ "$output" == *"::error::Failed to download OpenShift CLI from every source (stable-4.18 fast-4.18 latest-4.18, 4.18.62)."* ]]
+  [[ "$output" == *"::error::Failed to install OpenShift CLI from every source (stable-4.18 fast-4.18 latest-4.18, 4.18.62)."* ]]
+  [ ! -s "$GITHUB_OUTPUT" ]
   [ ! -e "${WORK}/oc" ]
+  [ ! -e "${WORK}/oc.tar.gz" ]
+}
+
+@test "a channel serving a bad archive falls through to the next" {
+  export STUB_HTML="stable-4.18" STUB_OK="fast-4.18"
+  run_script
+  [ "$status" -eq 0 ]
+  [ "$(cat "${WORK}/oc")" = fake-oc ]
+  [[ "$output" == *"Installed OpenShift CLI from fast-4.18"* ]]
   [ ! -e "${WORK}/oc.tar.gz" ]
 }
 

@@ -175,6 +175,6 @@ while [ "$attempt" -le "$ATTEMPTS" ]; do
 done
 
 # Version for client, kustomize, server and Kubernetes; also the first authenticated call
-echo -e "\nInput Version: ${OC}"
+echo -e "\nInput Version: ${OC_VERSION}"
 oc version
 echo
