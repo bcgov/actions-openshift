@@ -15,6 +15,8 @@ setup() {
   export WGET_CALLS="${BATS_TEST_TMPDIR}/wget_calls"
   : > "$WGET_CALLS"
   export OC_VERSION=4.18
+  export TRY_CLUSTER_CONSOLE=false
+  export SERVER_URL="https://api.silver.devops.gov.bc.ca:6443"
   export GITHUB_OUTPUT="${BATS_TEST_TMPDIR}/github_output"
   : > "$GITHUB_OUTPUT"
   # Space-separated mirror paths (channel or release) that download; anything else fails like a 404
@@ -36,6 +38,9 @@ done
 echo "$url" >> "$WGET_CALLS"
 path="${url#https://mirror.openshift.com/pub/openshift-v4/clients/ocp/}"
 path="${path%%/*}"
+if [[ "$url" == *"/amd64/linux/oc.tar" ]]; then
+  path="console"
+fi
 for bad in $STUB_HTML; do
   if [ "$bad" = "$path" ]; then echo '<html>File not found</html>' > "$out"; exit 0; fi
 done
@@ -138,6 +143,35 @@ run_script() {
 https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable/openshift-client-linux.tar.gz
 https://mirror.openshift.com/pub/openshift-v4/clients/ocp/fast/openshift-client-linux.tar.gz
 EOF
+}
+
+@test "cluster console download succeeds when TRY_CLUSTER_CONSOLE=true" {
+  export TRY_CLUSTER_CONSOLE=true STUB_OK="console"
+  run_script
+  [ "$status" -eq 0 ]
+  [ "$(cat "${WORK}/oc")" = fake-oc ]
+  [[ "$output" == *"Installed OpenShift CLI from silver console"* ]]
+  grep -qx 'https://downloads-openshift-console.apps.silver.devops.gov.bc.ca/amd64/linux/oc.tar' "$WGET_CALLS"
+  [ "$(wc -l < "$WGET_CALLS")" -eq 1 ]
+  grep -qx 'pinned=false' "$GITHUB_OUTPUT"
+}
+
+@test "cluster console failure falls back to mirror channel" {
+  export TRY_CLUSTER_CONSOLE=true STUB_OK="fast-4.18"
+  run_script
+  [ "$status" -eq 0 ]
+  [ "$(cat "${WORK}/oc")" = fake-oc ]
+  [[ "$output" == *"::warning::OpenShift CLI download or extract failed: https://downloads-openshift-console.apps.silver.devops.gov.bc.ca/amd64/linux/oc.tar"* ]]
+  [[ "$output" == *"Installed OpenShift CLI from fast-4.18"* ]]
+  grep -qx 'pinned=false' "$GITHUB_OUTPUT"
+}
+
+@test "non-bcgov server skips cluster console and uses mirror" {
+  export TRY_CLUSTER_CONSOLE=true SERVER_URL="https://api.example.com:6443" STUB_OK="stable-4.18"
+  run_script
+  [ "$status" -eq 0 ]
+  [ "$(wc -l < "$WGET_CALLS")" -eq 1 ]
+  grep -qx 'https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable-4.18/openshift-client-linux.tar.gz' "$WGET_CALLS"
 }
 
 @test "bad OC_VERSION fails before any download" {
