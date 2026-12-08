@@ -10,7 +10,7 @@
 
 # OpenShift CLI (oc) Login and Runner
 
-Action for running oc commands. Intended for use with the BC Government's OpenShift cluster.  We will do our best to keep the default oc runner version lined up with whatever the platform team currently has deployed to production.
+Action for running oc commands. Intended for use with the BC Government's OpenShift cluster. When `oc_version` is unset, it automatically downloads and caches the `oc` binary matching the target cluster's version.
 
 Provide as few as zero commands to login only.  There is a separate parameter for cronjobs, with the ability to report success or failure.
 

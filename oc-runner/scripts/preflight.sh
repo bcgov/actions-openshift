@@ -27,8 +27,8 @@ BODY=$(curl -sS -4 --connect-timeout 10 --max-time 10 "${SERVER_URL}/version" 2>
   exit 0
 }
 
-git_version=$(printf '%s\n' "$BODY" | sed -nE 's/.*"gitVersion"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)
-minor=$(printf '%s\n' "$BODY" | sed -nE 's/.*"minor"[[:space:]]*:[[:space:]]*"([0-9]+)".*/\1/p' | head -n 1)
+git_version=$(sed -nE 's/.*"gitVersion"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p; t done; b; :done q' <<< "$BODY")
+minor=$(sed -nE 's/.*"minor"[[:space:]]*:[[:space:]]*"([0-9]+)".*/\1/p; t done; b; :done q' <<< "$BODY")
 cluster_host=$(sed -E 's#^https://##; s#[:/].*$##' <<< "${SERVER_URL}")
 
 if [[ ! "$git_version" =~ ^[A-Za-z0-9._+-]+$ ]] || [[ ! "$cluster_host" =~ ^[A-Za-z0-9.-]+$ ]]; then
