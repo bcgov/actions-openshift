@@ -114,7 +114,7 @@ runs:
   steps:
     # Undeclared inputs fail here; GitHub only warns
     - name: Check inputs
-      uses: bcgov/actions/input-enforcer@92b2d30258fc67af14cdaa1b6ffddbf6dce86118 # v0.17.0
+      uses: bcgov/actions/input-enforcer@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
       with:
         inputs: ${{ toJSON(inputs) }}
         action_path: ${{ github.action_path }}
@@ -154,7 +154,7 @@ runs:
 
     # Send triggers to diff action
     - id: diff
-      uses: bcgov/actions/diff-triggers@92b2d30258fc67af14cdaa1b6ffddbf6dce86118 # v0.17.0
+      uses: bcgov/actions/diff-triggers@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
       with:
         triggers: ${{ inputs.triggers }}
         base: ${{ inputs.base }}
