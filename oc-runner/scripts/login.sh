@@ -77,14 +77,16 @@ report_no_api() {
   exit 1
 }
 
-# Pre-flight, before oc install, login or any commands
-probe_api
-if [ "${API_RC}" -eq 7 ] || [ "${API_RC}" -eq 28 ]; then
-  echo "Pre-flight: ${API_ERR}"
-  report_no_api
-elif [ "${API_RC}" -ne 0 ]; then
-  echo "::error::Pre-flight request to ${SERVER_URL}/version failed (curl exit ${API_RC}): ${API_ERR}"
-  exit 1
+# Pre-flight, before oc install, login or any commands (skipped if preflight.sh already probed /version)
+if [ "${SKIP_INITIAL_PROBE:-false}" != true ]; then
+  probe_api
+  if [ "${API_RC}" -eq 7 ] || [ "${API_RC}" -eq 28 ]; then
+    echo "Pre-flight: ${API_ERR}"
+    report_no_api
+  elif [ "${API_RC}" -ne 0 ]; then
+    echo "::error::Pre-flight request to ${SERVER_URL}/version failed (curl exit ${API_RC}): ${API_ERR}"
+    exit 1
+  fi
 fi
 
 # Install CLI Tool (into the working directory, /usr/local/bin in the action)
