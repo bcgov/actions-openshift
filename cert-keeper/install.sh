@@ -162,7 +162,7 @@ echo "PASS: certificate is not expired"
 # Chain order: CA 1 issued the leaf, and each later CA issued the one before it.
 ca_count="$(grep -c -e '-----BEGIN CERTIFICATE-----' "$CA_PEM" || true)"
 [ "$ca_count" -ge 1 ] || die "TLS_CA_CERTIFICATE holds no certificate." \
-  "Set TLS_CA_CERTIFICATE to the issuing CA PEM (Entrust OV TLS Issuing RSA CA 2.pem)."
+  "Set TLS_CA_CERTIFICATE to the issuing CA PEM (e.g. CHAIN_SwissSign RSA TLS OV ICA 2026 - 1.pem or Entrust OV TLS Issuing RSA CA 2.pem)."
 certs_only "$CA_PEM" || die "TLS_CA_CERTIFICATE must hold only certificate PEM blocks, with no other text or keys." \
   "Strip everything outside the BEGIN/END lines: sed -n '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/p' ca.pem > ca-clean.pem"
 awk -v dir="$WORKDIR" '/-----BEGIN CERTIFICATE-----/ { n++ } n { print > (dir "/ca-" n ".pem") }' "$CA_PEM"

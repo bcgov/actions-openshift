@@ -2,7 +2,7 @@
 
 Keeps one hostname's SSL/TLS certificate valid on an OpenShift Route. When the host has no certificate of its own, or is running low, it gets a free [Let's Encrypt](https://letsencrypt.org/) certificate, installs it on your Route, and cleans up. No Service Desk ticket and no paid certificate per renewal, once the host's DNS already points at the cluster router.
 
-Each repo opts in and runs it for its own hosts. If you must install a pre-supplied certificate (for example, an Entrust certificate stored in GitHub Secrets, replacing the removed `route-tls` action), pass `tls_certificate`, `tls_private_key`, and `tls_ca_certificate` to skip Let's Encrypt issuance and run the install step directly (see [Pre-supplied certificates](#pre-supplied-certificates-entrust--github-secrets)). Out of scope: wildcards and DNS-01 for Let's Encrypt (see `bcgov/cert-manager-proxy`), several hosts on one Let's Encrypt certificate, and platforms other than OpenShift Routes.
+Each repo opts in and runs it for its own hosts. If you must install a pre-supplied certificate (for example, a SwissSign or Entrust certificate stored in GitHub Secrets, replacing the removed `route-tls` action), pass `tls_certificate`, `tls_private_key`, and `tls_ca_certificate` to skip Let's Encrypt issuance and run the install step directly (see [Pre-supplied certificates](#pre-supplied-certificates-github-secrets)). Out of scope: wildcards and DNS-01 for Let's Encrypt (see `bcgov/cert-manager-proxy`), several hosts on one Let's Encrypt certificate, and platforms other than OpenShift Routes.
 
 ## In plain words
 
@@ -146,23 +146,24 @@ Pin to a release SHA, never `@main`. Also add the host to [`nr-cert-monitor`](ht
 - No Route in another namespace already claims the host.
 - To rehearse, `ca: letsencrypt-staging` proves it end to end, but it installs an untrusted certificate on the Route that the daily check will not replace on its own (run once with `force: true` afterwards), so use it only on a host nobody is using yet.
 
-## Pre-supplied certificates (Entrust / GitHub Secrets)
+## Pre-supplied certificates (GitHub Secrets)
 
 Let's Encrypt self-renewal (above) is the recommended setup. For repositories that still install a pre-supplied certificate from GitHub Secrets (migrating from the removed `route-tls` action), pass `tls_certificate`, `tls_private_key`, and `tls_ca_certificate`. When all three are provided, `cert-keeper` skips the Let's Encrypt check and `lego` Pod, validates the PEMs with `openssl`, backs up the existing Route's certificate to a `<route_name>-backup-<hash>` Secret, and applies the Route.
 
-### Entrust package mapping (`prod` GitHub Environment secrets)
+### Package mapping (`prod` GitHub Environment secrets)
 
-| Secret | File in the Entrust package | Notes |
-|---|---|---|
-| `TLS_CERTIFICATE` | `<host>.pem` | Leaf certificate only (CN/SAN covers `hostname`) |
-| `TLS_PRIVATE_KEY` | `<host>.key` | Unencrypted private key (`BEGIN PRIVATE KEY`) |
-| `TLS_CA_CERTIFICATE` | `Entrust OV TLS Issuing RSA CA 2.pem` | Issuing intermediate CA only (issuer of the leaf first). Exclude root CAs and `.csr` |
+| Secret | SwissSign (Operation Zurich) | Entrust (legacy) | Notes |
+|---|---|---|---|
+| `TLS_CERTIFICATE` | `<host>.pem` | `<host>.pem` | Leaf certificate only (CN/SAN covers `hostname`) |
+| `TLS_PRIVATE_KEY` | `<host>.key` | `<host>.key` | Unencrypted private key (`BEGIN PRIVATE KEY`) |
+| `TLS_CA_CERTIFICATE` | `CHAIN_SwissSign RSA TLS OV ICA 2026 - 1.pem` | `Entrust OV TLS Issuing RSA CA 2.pem` | Issuing intermediate CA only (issuer of the leaf first). Exclude root CAs (e.g. `ROOT_SwissSign RSA TLS Root CA 2022 - 1.pem`) and `.csr` |
 
 ```bash
 CERT_HOST='myapp.gov.bc.ca'
 gh secret set TLS_CERTIFICATE    --env prod < "${CERT_HOST}/${CERT_HOST}.pem"
 gh secret set TLS_PRIVATE_KEY    --env prod < "${CERT_HOST}/${CERT_HOST}.key"
-gh secret set TLS_CA_CERTIFICATE --env prod < "${CERT_HOST}/Entrust OV TLS Issuing RSA CA 2.pem"
+# SwissSign (Operation Zurich); for legacy Entrust use "${CERT_HOST}/Entrust OV TLS Issuing RSA CA 2.pem"
+gh secret set TLS_CA_CERTIFICATE --env prod < "${CERT_HOST}/CHAIN_SwissSign RSA TLS OV ICA 2026 - 1.pem"
 ```
 
 ### Standalone `workflow_dispatch` example (pre-supplied certificates)
