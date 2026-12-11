@@ -15,7 +15,7 @@ Fail-closed OpenShift pre-flight security guard. Runs before deploy jobs to veri
       - uses: bcgov/actions-openshift/security-guard@vX.Y.Z # Replace with latest release tag
         with:
           oc_namespace: ${{ vars.OC_NAMESPACE }}
-          oc_server: ${{ vars.oc_server }}
+          oc_server: ${{ vars.OC_SERVER }}
           oc_token: ${{ secrets.oc_token }}
           db_password: ${{ secrets.db_password }}
           target: ${{ inputs.target }}

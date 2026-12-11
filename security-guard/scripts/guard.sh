@@ -36,6 +36,9 @@ if [ "${FILES_JSON:-[]}" = "[]" ]; then
   exit 0
 fi
 
+umask 077
+trap 'rm -f "${ARGS_FILE:-}" "${tpl_file:-}"' EXIT
+
 ARGS=()
 if [ -n "${PARAMETERS:-}" ]; then
   ARGS_FILE="$(mktemp)"
@@ -49,7 +52,6 @@ if [ -n "${PARAMETERS:-}" ]; then
 fi
 
 files_list="$(jq -r '.[]' <<< "${FILES_JSON}")"
-umask 077
 while IFS= read -r file; do
   [ -z "${file}" ] && continue
   if [ ! -f "${file}" ]; then
@@ -79,7 +81,7 @@ while IFS= read -r file; do
     bad_secrets="$(jq -r --arg target "${TARGET}" '
       .items[]?
       | select(.kind == "Secret")
-      | (.metadata.name // "") as $n
+      | (.metadata.name // "<unnamed>") as $n
       | select(($n | contains("-" + $target)) | not)
       | $n
     ' "${tpl_file}")"

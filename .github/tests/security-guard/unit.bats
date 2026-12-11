@@ -20,11 +20,15 @@ teardown() {
 create_mock_oc() {
   local whoami_val="${1:-system:serviceaccount:abc123-dev:github-actions}"
   local can_i_fail="${2:-}"
+  local ns_fail="${3:-false}"
   cat > "${MOCK_BIN}/oc" <<EOF
 #!/usr/bin/env bash
 case "\$1" in
   whoami) echo "${whoami_val}" ;;
-  get) exit 0 ;;
+  get)
+    if [ "${ns_fail}" = "true" ]; then exit 1; fi
+    exit 0
+    ;;
   auth)
     if [ -n "${can_i_fail}" ] && [ "\$3 \$4" = "${can_i_fail}" ]; then
       exit 1
@@ -88,5 +92,41 @@ EOF
   touch "${TEST_TMP}/t.yml"
   export FILES_JSON="[\"${TEST_TMP}/t.yml\"]"
   run bash "${BATS_TEST_DIRNAME}/../../../security-guard/scripts/guard.sh"
+  [ "$status" -eq 0 ]
+}
+
+@test "fails when oc get namespace fails" {
+  create_mock_oc "system:serviceaccount:abc123-dev:github-actions" "" "true"
+  run bash "${BATS_TEST_DIRNAME}/../../../security-guard/scripts/guard.sh"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"is not reachable"* ]]
+}
+
+@test "fails when rendered template contains ServiceAccount or unnamed Secret" {
+  create_mock_oc
+  export MOCK_TPL_JSON="${TEST_TMP}/tpl.json"
+  echo '{"items":[{"kind":"ServiceAccount","metadata":{"name":"sa"}}]}' > "${MOCK_TPL_JSON}"
+  touch "${TEST_TMP}/t.yml"
+  export FILES_JSON="[\"${TEST_TMP}/t.yml\"]"
+  run bash "${BATS_TEST_DIRNAME}/../../../security-guard/scripts/guard.sh"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"Forbidden resource kind(s)"* ]]
+
+  echo '{"items":[{"kind":"Secret","metadata":{"generateName":"gen-"}}]}' > "${MOCK_TPL_JSON}"
+  run bash "${BATS_TEST_DIRNAME}/../../../security-guard/scripts/guard.sh"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"<unnamed>"* ]]
+}
+
+@test "shared/inputs.sh input_bool and input_list work for security-guard" {
+  run bash -c '
+    set -euo pipefail
+    source "'"${BATS_TEST_DIRNAME}"'/../../../shared/inputs.sh"
+    b="$(input_bool require_db_password "true" true)"
+    [ "$b" = "true" ]
+    l="$(input_list files $'\''a.yml\nb.yml'\'')"
+    j="$(jq -Rsc '\''split("\n") | map(select(. != ""))'\'' <<< "$l")"
+    [ "$j" = '\''["a.yml","b.yml"]'\'' ]
+  '
   [ "$status" -eq 0 ]
 }
