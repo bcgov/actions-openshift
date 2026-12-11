@@ -1,0 +1,129 @@
+name: OpenShift Security Guard
+description: Fail-closed OpenShift pre-flight security checks before deploy (secrets, token identity, namespace, capabilities, template deny-list).
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  oc_namespace:
+    description: "OpenShift namespace (e.g. abc123-dev, abc123-test, abc123-prod)"
+    required: true
+  oc_server:
+    description: "OpenShift server URL with port (e.g. https://api.silver.devops.gov.bc.ca:6443)"
+    required: true
+  oc_token:
+    description: "OpenShift access token"
+    required: true
+  db_password:
+    description: "Database password secret (checked non-empty when require_db_password is true)"
+    required: false
+    default: ""
+  require_db_password:
+    description: "Fail closed when db_password is empty"
+    required: false
+    default: "true"
+  target:
+    description: "Deployment target (PR number, dev, test, or prod) for Secret name checks"
+    required: false
+    default: ""
+  files:
+    description: "Optional template files to render and check against the kind deny-list (one per line)"
+    required: false
+    default: ""
+  parameters:
+    description: "Optional template parameters passed to oc process (e.g. -p ZONE=123)"
+    required: false
+    default: ""
+  expected_sa:
+    description: "Expected ServiceAccount name in system:serviceaccount:<ns>:<sa>"
+    required: false
+    default: "github-actions"
+  oc_version:
+    description: "Optional oc CLI version override"
+    required: false
+    default: ""
+  repository:
+    description: "Repository to check out when files are provided"
+    required: false
+    default: ${{ github.repository }}
+  token:
+    description: "GitHub token for checkout when files are provided"
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Validate inputs and secrets
+      id: inputs
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_OC_NAMESPACE: ${{ inputs.oc_namespace }}
+        INPUT_OC_SERVER: ${{ inputs.oc_server }}
+        INPUT_OC_TOKEN: ${{ inputs.oc_token }}
+        INPUT_DB_PASSWORD: ${{ inputs.db_password }}
+        INPUT_REQUIRE_DB_PASSWORD: ${{ inputs.require_db_password }}
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_FILES: ${{ inputs.files }}
+        INPUT_EXPECTED_SA: ${{ inputs.expected_sa }}
+      run: |
+        set -euo pipefail
+        # shellcheck source=../shared/inputs.sh
+        source "${ACTION_PATH}/../shared/inputs.sh"
+
+        require_db_password="$(parse_bool "${INPUT_REQUIRE_DB_PASSWORD}" require_db_password)"
+        files_json="$(parse_list "${INPUT_FILES}" files)"
+
+        if [ -z "${INPUT_OC_TOKEN}" ]; then
+          echo "::error::Missing required secret: oc_token is empty."
+          exit 1
+        fi
+        if [ "${require_db_password}" = "true" ] && [ -z "${INPUT_DB_PASSWORD}" ]; then
+          echo "::error::Missing required secret: db_password is empty."
+          exit 1
+        fi
+        if [[ ! "${INPUT_OC_NAMESPACE}" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]]; then
+          echo "::error::Invalid oc_namespace '${INPUT_OC_NAMESPACE}'."
+          exit 1
+        fi
+        if [[ ! "${INPUT_OC_SERVER}" =~ ^https://[A-Za-z0-9._:-]+$ ]]; then
+          echo "::error::Invalid oc_server '${INPUT_OC_SERVER}'."
+          exit 1
+        fi
+        if [ -n "${INPUT_TARGET}" ] && [[ ! "${INPUT_TARGET}" =~ ^(dev|test|prod|[1-9][0-9]*)$ ]]; then
+          echo "::error::Invalid target '${INPUT_TARGET}'."
+          exit 1
+        fi
+        if [[ ! "${INPUT_EXPECTED_SA}" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]]; then
+          echo "::error::Invalid expected_sa '${INPUT_EXPECTED_SA}'."
+          exit 1
+        fi
+
+        echo "files=${files_json}" >> "${GITHUB_OUTPUT}"
+
+    - name: Checkout repository for template check
+      if: steps.inputs.outputs.files != '[]'
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: ${{ inputs.repository }}
+        token: ${{ inputs.token }}
+
+    - name: Login to OpenShift
+      uses: $/oc-runner
+      with:
+        oc_namespace: ${{ inputs.oc_namespace }}
+        oc_server: ${{ inputs.oc_server }}
+        oc_token: ${{ inputs.oc_token }}
+        oc_version: ${{ inputs.oc_version }}
+
+    - name: Run OpenShift pre-flight security guard
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        OC_NAMESPACE: ${{ inputs.oc_namespace }}
+        EXPECTED_SA: ${{ inputs.expected_sa }}
+        TARGET: ${{ inputs.target }}
+        FILES_JSON: ${{ steps.inputs.outputs.files }}
+        PARAMETERS: ${{ inputs.parameters }}
+      run: "${ACTION_PATH}/scripts/guard.sh"
