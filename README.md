@@ -5,7 +5,7 @@ Consolidated repo for bcgov-specific openshift actions. Please feel free to cont
 
 **Supported** actions are wired into [QuickStart for OpenShift](https://github.com/bcgov/quickstart-openshift) and covered by the v1.0.0 stability promise: breaking changes require a major version bump. sysdig-monitor is supported.
 
-**Experimental** actions — crunchy, image-import, pg-upgrade, pr-env-cleanup, security-guard — are outside that promise. Intended for support, but may change or be removed without a major version bump. Experimental actions emit a warning annotation at runtime.
+**Experimental** actions — crunchy, image-import, pg-upgrade, pr-env-cleanup — are outside that promise. Intended for support, but may change or be removed without a major version bump. Experimental actions emit a warning annotation at runtime.
 
 ## Unknown inputs
 
