@@ -46,7 +46,7 @@ jobs:
 
       # Same triggers as oc-runner-commands.yml, plus this file
       - id: oc_runner
-        uses: bcgov/actions/diff-triggers@5cd6d0a84d3d205d6082c3447284c19f0ca57d95 # v1.0.0
+        uses: bcgov/actions/diff-triggers@985fb26cb0d0a9e58b7b2527b2dcbc1649879bcd # v1.0.0
         with:
           base: ${{ steps.base.outputs.sha || github.event.before }}
           triggers: |
@@ -64,7 +64,7 @@ jobs:
 
       # Same triggers as cert-check-tests.yml, plus this file
       - id: cert_check
-        uses: bcgov/actions/diff-triggers@5cd6d0a84d3d205d6082c3447284c19f0ca57d95 # v1.0.0
+        uses: bcgov/actions/diff-triggers@985fb26cb0d0a9e58b7b2527b2dcbc1649879bcd # v1.0.0
         with:
           base: ${{ steps.base.outputs.sha || github.event.before }}
           triggers: |
@@ -91,7 +91,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: bcgov/actions
-          ref: 5cd6d0a84d3d205d6082c3447284c19f0ca57d95 # v1.0.0
+          ref: 985fb26cb0d0a9e58b7b2527b2dcbc1649879bcd # v1.0.0
           path: .input-enforcer
           persist-credentials: false
 

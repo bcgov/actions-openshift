@@ -113,7 +113,7 @@ jobs:
       - name: Resolve PR from images
         id: tracker
         if: inputs.tag == '' && inputs.promote_images != ''
-        uses: bcgov/actions/image-tracker@5cd6d0a84d3d205d6082c3447284c19f0ca57d95 # v1.0.0
+        uses: bcgov/actions/image-tracker@985fb26cb0d0a9e58b7b2527b2dcbc1649879bcd # v1.0.0
         with:
           packages: ${{ inputs.promote_images }}
 
@@ -206,7 +206,7 @@ jobs:
           persist-credentials: false
 
       # One call: resolve every package's digest and point promote_tags at it
-      - uses: bcgov/actions/image-tracker@5cd6d0a84d3d205d6082c3447284c19f0ca57d95 # v1.0.0
+      - uses: bcgov/actions/image-tracker@985fb26cb0d0a9e58b7b2527b2dcbc1649879bcd # v1.0.0
         with:
           packages: ${{ inputs.promote_images }}
           tags: ${{ inputs.promote_tags }}
