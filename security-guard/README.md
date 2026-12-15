@@ -1,6 +1,6 @@
 # security-guard
 
-> **Experimental:** This action is outside the v1.0.0 stability promise. It is intended to become a supported offering, but may change or be removed without a major version bump until it graduates.
+> **Experimental:** Not covered by the v1.0.0 stability promise. Intended for support, but may change or be removed without a major version bump.
 
 Fail-closed OpenShift pre-flight security guard. Runs before deploy jobs to verify secrets, `oc whoami` service-account identity, namespace reachability, `oc auth can-i` capabilities, and template deny-lists (`RoleBinding`, `ClusterRoleBinding`, `Role`, `ClusterRole`, `ServiceAccount`, and non-target `Secret` names).
 

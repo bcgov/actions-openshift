@@ -1,6 +1,6 @@
 # pg-upgrade
 
-> **Experimental:** This action is outside the v1.0.0 stability promise. It is intended to become a supported offering, but may change or be removed without a major version bump until it graduates.
+> **Experimental:** Not covered by the v1.0.0 stability promise. Intended for support, but may change or be removed without a major version bump.
 
 > **Experimental.** Inputs and behaviour may change until [bcgov/nr-old-growth](https://github.com/bcgov/nr-old-growth) has completed a PROD upgrade with this action. Follow the [adoption pattern](#adoption-pattern): rehearse on TEST data before TEST and PROD upgrade.
 
