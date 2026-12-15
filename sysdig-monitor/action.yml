@@ -68,7 +68,7 @@ runs:
   steps:
     # Undeclared inputs fail here; GitHub only warns
     - name: Check inputs
-      uses: bcgov/actions/input-enforcer@5cd6d0a84d3d205d6082c3447284c19f0ca57d95 # v1.0.0
+      uses: bcgov/actions/input-enforcer@985fb26cb0d0a9e58b7b2527b2dcbc1649879bcd # v1.0.0
       with:
         inputs: ${{ toJSON(inputs) }}
         action_path: ${{ github.action_path }}
