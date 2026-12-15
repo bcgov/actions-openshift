@@ -1,5 +1,7 @@
 # PR Environment Cleanup
 
+> **Experimental:** This action is outside the v1.0.0 stability promise. It is intended to become a supported offering, but may change or be removed without a major version bump until it graduates.
+
 Scheduled sweep action that removes leftover PR deployments in OpenShift (by `app` label) and/or stale PR databases/users (`app-<pr>`) in a shared Crunchy `PostgresCluster`.
 
 Unlike the inline `ageOutPRs` snippet it replaces, this action:

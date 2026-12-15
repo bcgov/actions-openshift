@@ -1,5 +1,7 @@
 # pg-upgrade
 
+> **Experimental:** This action is outside the v1.0.0 stability promise. It is intended to become a supported offering, but may change or be removed without a major version bump until it graduates.
+
 > **Experimental.** Inputs and behaviour may change until [bcgov/nr-old-growth](https://github.com/bcgov/nr-old-growth) has completed a PROD upgrade with this action. Follow the [adoption pattern](#adoption-pattern): rehearse on TEST data before TEST and PROD upgrade.
 
 Moves a PostgreSQL or PostGIS database to a newer major version during a deploy. The new major runs as a separate, empty database next to the old one. This action copies the data across, checks every table's row count, and pauses writes on the old database so no rows are lost in the switch. Nothing changes for repos that don't call it.

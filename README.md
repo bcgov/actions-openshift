@@ -1,6 +1,12 @@
 # actions-openshift
 Consolidated repo for bcgov-specific openshift actions. Please feel free to contribute!
 
+## Support levels
+
+**Supported** actions are wired into [QuickStart for OpenShift](https://github.com/bcgov/quickstart-openshift) and covered by the v1.0.0 stability promise: breaking changes require a major version bump. sysdig-monitor is supported.
+
+**Experimental** actions — crunchy, image-import, pg-upgrade, pr-env-cleanup, security-guard — are outside that promise. They are intended to become supported offerings, but may change or be removed without a major version bump until they graduate. Experimental actions emit a warning annotation at runtime.
+
 ## Unknown inputs
 
 Every action fails at its first step when a caller passes an input it does not declare (GitHub on its own only warns), naming the key and listing the declared inputs. The check is the [bcgov/actions input-enforcer](https://github.com/bcgov/actions/tree/main/input-enforcer) action, pinned by SHA like `diff-triggers`.

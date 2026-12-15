@@ -1,5 +1,7 @@
 # Image Import
 
+> **Experimental:** This action is outside the v1.0.0 stability promise. It is intended to become a supported offering, but may change or be removed without a major version bump until it graduates.
+
 Imports one GHCR image into an ImageStream in the target namespace. `importMode: PreserveOriginal` keeps the manifest list. `referencePolicy: Local` makes workloads pull through the integrated registry, which stores a blob the first time it serves that blob.
 
 Import stores the manifest. It does not copy layer blobs. A platform that has not been pulled yet still needs GHCR.
