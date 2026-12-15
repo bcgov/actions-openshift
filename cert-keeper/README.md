@@ -130,7 +130,7 @@ jobs:
 
       - name: Notify CODEOWNERS
         if: failure()
-        uses: bcgov/actions/workflow-notifier@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
+        uses: bcgov/actions/workflow-notifier@vX.Y.Z # Replace with latest release tag
         with:
           title: "Certificate renewal failed"
           notify_author: "false"
