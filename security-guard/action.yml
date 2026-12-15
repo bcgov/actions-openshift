@@ -56,7 +56,7 @@ runs:
   steps:
     - name: Experimental action notice
       shell: bash
-      run: echo "::warning title=Experimental action::Experimental: not covered by the v1.0.0 stability promise. Intended for support, but may change or be removed without a major version bump."
+      run: 'echo "::warning title=Experimental action::Experimental: not covered by the v1.0.0 stability promise. Intended for support, but may change or be removed without a major version bump."'
     - name: Check inputs
       uses: bcgov/actions/input-enforcer@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
       with:
