@@ -42,7 +42,7 @@ jobs:
           echo "sha=${sha}" >> "$GITHUB_OUTPUT"
 
       - id: diff
-        uses: bcgov/actions/diff-triggers@985fb26cb0d0a9e58b7b2527b2dcbc1649879bcd # v1.0.0
+        uses: bcgov/actions/diff-triggers@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           base: ${{ steps.base.outputs.sha || github.event.before }}
           triggers: |
@@ -154,6 +154,6 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - uses: bcgov/actions/workflow-results@985fb26cb0d0a9e58b7b2527b2dcbc1649879bcd # v1.0.0
+      - uses: bcgov/actions/workflow-results@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           needs: ${{ toJson(needs) }}
