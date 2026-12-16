@@ -87,7 +87,12 @@ The ACME account key is ephemeral (one per run). Both containers use `goacme/leg
 
 ## Usage
 
-Run it from its own scheduled workflow, daily. The check is cheap and does nothing when the certificate is fine, and a daily schedule tolerates GitHub dropping a run. Never put it in `merge.yml` or deploy pipelines. A complete `.github/workflows/cert-keeper.yml`:
+Both modes below are supported first-class patterns; never put either in `merge.yml` or deploy pipelines:
+
+- **Let's Encrypt self-renewal (recommended):** automatic daily renewal via `schedule` (no manual renewals or secrets to rotate).
+- **Pre-supplied certificates (e.g., SwissSign):** `workflow_dispatch` with a `dry_run` input (`"true"` / `"false"`), for teams required to use an organization-issued certificate (see [Pre-supplied certificates](#pre-supplied-certificates-github-secrets)).
+
+For Let's Encrypt, run it from its own scheduled workflow, daily. The check is cheap and does nothing when the certificate is fine, and a daily schedule tolerates GitHub dropping a run. A complete `.github/workflows/cert-keeper.yml`:
 
 ```yaml
 name: Cert Keeper
@@ -148,7 +153,7 @@ Pin to a release SHA, never `@main`. Also add the host to [`nr-cert-monitor`](ht
 
 ## Pre-supplied certificates (GitHub Secrets)
 
-Let's Encrypt self-renewal (above) is the recommended setup. For repositories that still install a pre-supplied certificate from GitHub Secrets (migrating from the removed `route-tls` action), pass `tls_certificate`, `tls_private_key`, and `tls_ca_certificate`. When all three are provided, `cert-keeper` skips the Let's Encrypt check and `lego` Pod, validates the PEMs with `openssl`, backs up the existing Route's certificate to a `<route_name>-backup-<hash>` Secret, and applies the Route.
+Both modes are supported. Let's Encrypt self-renewal (above) is recommended when your team can use it; when you are required to use an organization-issued certificate (such as SwissSign) or are migrating from the removed `route-tls` action, pass `tls_certificate`, `tls_private_key`, and `tls_ca_certificate`. When all three are provided, `cert-keeper` skips the Let's Encrypt check and `lego` Pod, validates the PEMs with `openssl`, backs up the existing Route's certificate to a `<route_name>-backup-<hash>` Secret, and applies the Route.
 
 ### Package mapping (`prod` GitHub Environment secrets)
 
