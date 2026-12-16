@@ -74,8 +74,10 @@ jobs:
           - name: backend
             file: deployer/templates/backend.yml
             overwrite: true
-            # Fake secret for the leak check; & < $ get JSON-escaped, defeating log masking
-            parameters: -p RANDOM_EXPRESSION='LeakCanary7f3a&x<y$z'
+            # Fake secret for the leak check; & < $ get JSON-escaped, defeating log masking.
+            # Legacy form: value via env on the invoking step, referenced in
+            # parameters; space/quote prove substitution keeps values intact.
+            parameters: -p RANDOM_EXPRESSION="$RANDOM_EXPRESSION"
           - name: database
             file: deployer/templates/database.yml
             overwrite: false
@@ -110,6 +112,8 @@ jobs:
 
       - name: Deploy
         uses: $/deployer
+        env:
+          RANDOM_EXPRESSION: 'LeakCanary7f3a &x<y$z"q'
         with:
           file: ${{ matrix.file }}
           oc_namespace: ${{ vars.OC_NAMESPACE }}

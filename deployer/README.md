@@ -41,7 +41,14 @@ Testing has only been done with public images (ghcr.io, hub.docker.com) so far.
     # With overwrite: false, AlreadyExists is tolerated while other errors fail
     overwrite: "true"
 
-    # Template parameters/variables to pass
+    # Template parameters/variables to pass. $VAR/${VAR} references expand
+    # from env: on the invoking step -- the way to pass secrets:
+    #   env:
+    #     DB_PASSWORD: <secret value from the secrets context>
+    #   with:
+    #     parameters: -p DB_PASSWORD="$DB_PASSWORD"
+    # GitHub expressions in parameters also work. Unknown variable names
+    # fail the step instead of deploying the literal reference.
     parameters: -p ZONE=${{ github.event.number }}
 
     # Timeout seconds, only affects the OpenShift deployment (apply/create)
