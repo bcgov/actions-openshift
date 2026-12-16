@@ -93,7 +93,6 @@ jobs:
             base_url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
           fi
           base_url="${base_url%/}/"
-          deploy_dir="${DEPLOY_DIR#/}"
-          deploy_dir="${deploy_dir%/}"
-          url="${base_url}${deploy_dir:+${deploy_dir}/}"
+          encoded_dir=$(jq -rn --arg p "$DEPLOY_DIR" '$p | split("/") | map(select(. != "") | @uri) | join("/")')
+          url="${base_url}${encoded_dir:+${encoded_dir}/}"
           echo "SchemaSpy documentation: [${url}](${url})" >> "$GITHUB_STEP_SUMMARY"
