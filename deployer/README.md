@@ -41,8 +41,15 @@ Testing has only been done with public images (ghcr.io, hub.docker.com) so far.
     # With overwrite: false, AlreadyExists is tolerated while other errors fail
     overwrite: "true"
 
-    # Template parameters/variables to pass
+    # Template parameters/variables to pass (non-secret only)
     parameters: -p ZONE=${{ github.event.number }}
+
+    # Secret template parameters: names only here, values via env: on the
+    # invoking step, so secret values never enter a parsed string
+    # env:
+    #   DB_PASSWORD: ${{ secrets.db_password }}
+    # secret_parameters: |
+    #   DB_PASSWORD
 
     # Timeout seconds, only affects the OpenShift deployment (apply/create)
     # Default = "15m"

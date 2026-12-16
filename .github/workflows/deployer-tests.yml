@@ -74,8 +74,10 @@ jobs:
           - name: backend
             file: deployer/templates/backend.yml
             overwrite: true
-            # Fake secret for the leak check; & < $ get JSON-escaped, defeating log masking
-            parameters: -p RANDOM_EXPRESSION='LeakCanary7f3a&x<y$z'
+            # Fake secret for the leak check; & < $ get JSON-escaped, defeating log masking.
+            # Passed via env + secret_parameters, proving env on the invoking step
+            # is visible inside the composite action.
+            secret_parameters: RANDOM_EXPRESSION
           - name: database
             file: deployer/templates/database.yml
             overwrite: false
@@ -110,6 +112,8 @@ jobs:
 
       - name: Deploy
         uses: $/deployer
+        env:
+          RANDOM_EXPRESSION: 'LeakCanary7f3a&x<y$z'
         with:
           file: ${{ matrix.file }}
           oc_namespace: ${{ vars.OC_NAMESPACE }}
@@ -124,7 +128,8 @@ jobs:
             .github/workflows/deployer-tests.yml
             .github/tests/deployer/
           debug: true
-          parameters: -p NAME=${{ github.event.repository.name }} -p ZONE=${{ github.event.number }} ${{ matrix.parameters }}
+          parameters: -p NAME=${{ github.event.repository.name }} -p ZONE=${{ github.event.number }}
+          secret_parameters: ${{ matrix.secret_parameters }}
 
       # Second overwrite=false run: each Deployment already exists, so rollout
       # status must be skipped rather than waiting on the existing object.
@@ -145,7 +150,8 @@ jobs:
             .github/workflows/deployer-tests.yml
             .github/tests/deployer/
           debug: true
-          parameters: -p NAME=${{ github.event.repository.name }} -p ZONE=${{ github.event.number }} ${{ matrix.parameters }}
+          parameters: -p NAME=${{ github.event.repository.name }} -p ZONE=${{ github.event.number }}
+          secret_parameters: ${{ matrix.secret_parameters }}
 
       - name: Check rendered template did not leak
         env:

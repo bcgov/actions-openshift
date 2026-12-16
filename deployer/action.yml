@@ -35,8 +35,19 @@ inputs:
     default: "true"
   parameters:
     description: |
-      Template parameters/variables to pass
+      Template parameters/variables to pass (non-secret only)
       Example: -p ZONE=1234
+  secret_parameters:
+    description: |
+      Names of secret template parameters, one per line. Values are read
+      from environment variables of the same name set via env: on the
+      invoking step, so secret values never enter a parsed string.
+      Example:
+        env:
+          DB_PASSWORD: ${{ secrets.db_password }}
+        with:
+          secret_parameters: |
+            DB_PASSWORD
   timeout:
     description: |
       Timeout for deployment
@@ -164,6 +175,8 @@ runs:
       env:
         FILE: ${{ inputs.file }}
         PARAMETERS: ${{ inputs.parameters }}
+        SECRET_PARAMETERS: ${{ inputs.secret_parameters }}
+        SHARED_INPUTS: ${{ github.action_path }}/../shared/inputs.sh
         LITE_MODE: ${{ steps.inputs.outputs.lite_mode }}
         DEBUG: ${{ steps.inputs.outputs.debug }}
       run: |
@@ -181,6 +194,34 @@ runs:
           rm -f "${ARGS_FILE}"
         else
           ARGS=()
+        fi
+        # Secret parameters: names only in the input, values from env vars of
+        # the same name (set via env: on the invoking step). Values are
+        # appended directly to ARGS, never parsed from a string.
+        if [ -n "${SECRET_PARAMETERS}" ]; then
+          # shellcheck source=/dev/null
+          source "$SHARED_INPUTS"
+          names="$(input_list secret_parameters "$SECRET_PARAMETERS")" || { echo "$names"; exit 1; }
+          while IFS= read -r name; do
+            [ -n "$name" ] || continue
+            if ! [[ "$name" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+              echo "::error::secret_parameters entry is not a valid parameter name: ${name}"
+              exit 1
+            fi
+            if [ -z "${!name+x}" ]; then
+              echo "::error::secret_parameters lists ${name} but no env var ${name} is set on the invoking step"
+              exit 1
+            fi
+            for arg in "${ARGS[@]}"; do
+              case "$arg" in
+                "${name}="*)
+                  echo "::error::${name} is set in both parameters and secret_parameters"
+                  exit 1
+                  ;;
+              esac
+            done
+            ARGS+=("-p" "${name}=${!name}")
+          done <<< "$names"
         fi
         umask 077
         TEMPLATE_FILE="$(mktemp "${RUNNER_TEMP}/deployer-template.XXXXXX")"
