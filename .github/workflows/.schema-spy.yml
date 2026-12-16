@@ -82,3 +82,17 @@ jobs:
         with:
           folder: output
           target-folder: ${{ inputs.deploy_dir }}
+
+      - name: Summarize Pages URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_DIR: ${{ inputs.deploy_dir }}
+        run: |
+          base_url=$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq '.html_url' 2>/dev/null || true)
+          if [ -z "$base_url" ]; then
+            base_url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+          fi
+          base_url="${base_url%/}/"
+          encoded_dir=$(jq -rn --arg p "$DEPLOY_DIR" '$p | split("/") | map(select(. != "") | @uri) | join("/")')
+          url="${base_url}${encoded_dir:+${encoded_dir}/}"
+          echo "SchemaSpy documentation: [${url}](${url})" >> "$GITHUB_STEP_SUMMARY"
