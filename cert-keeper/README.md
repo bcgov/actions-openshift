@@ -197,7 +197,6 @@ permissions: {}
 jobs:
   cert-keeper:
     name: Cert Keeper (${{ vars.VANITY_HOST }})
-    if: vars.VANITY_HOST != ''
     environment: prod
     runs-on: ubuntu-24.04
     permissions:
