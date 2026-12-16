@@ -196,7 +196,7 @@ permissions: {}
 
 jobs:
   cert-keeper:
-    name: Cert Keeper (${{ vars.VANITY_HOST }})
+    name: Cert Keeper (dry_run=${{ inputs.dry_run }})
     environment: prod
     runs-on: ubuntu-24.04
     permissions:
