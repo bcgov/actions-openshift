@@ -42,12 +42,13 @@ inputs:
       Names of secret template parameters, one per line. Values are read
       from environment variables of the same name set via env: on the
       invoking step, so secret values never enter a parsed string.
-      Example:
+      Example (set the env value from the secrets context):
         env:
-          DB_PASSWORD: ${{ secrets.db_password }}
+          DB_PASSWORD: <secret value>
         with:
           secret_parameters: |
             DB_PASSWORD
+      Names colliding with this action's own variables are rejected.
   timeout:
     description: |
       Timeout for deployment
@@ -208,13 +209,20 @@ runs:
               echo "::error::secret_parameters entry is not a valid parameter name: ${name}"
               exit 1
             fi
+            # Action-local variables would shadow the caller's env value
+            case "$name" in
+              name|names|arg|ARGS|ARGS_FILE|FILE|PARAMETERS|SECRET_PARAMETERS|SHARED_INPUTS|LITE_MODE|DEBUG)
+                echo "::error::secret_parameters entry ${name} is reserved by this action; rename the parameter"
+                exit 1
+                ;;
+            esac
             if [ -z "${!name+x}" ]; then
               echo "::error::secret_parameters lists ${name} but no env var ${name} is set on the invoking step"
               exit 1
             fi
             for arg in "${ARGS[@]}"; do
               case "$arg" in
-                "${name}="*)
+                "${name}="*|"-p${name}="*|"--param=${name}="*|"-p${name}"|"--param=${name}")
                   echo "::error::${name} is set in both parameters and secret_parameters"
                   exit 1
                   ;;
