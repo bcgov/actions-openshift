@@ -191,14 +191,17 @@ permissions: {}
 
 jobs:
   cert-keeper:
-    name: Install certificate (dry_run=${{ inputs.dry_run }})
+    name: Cert Keeper (${{ vars.VANITY_HOST }})
+    if: vars.VANITY_HOST != ''
     environment: prod
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
-    timeout-minutes: 10
+      issues: write
+    timeout-minutes: 30
     steps:
-      - uses: bcgov/actions-openshift/cert-keeper@<sha> # vX.Y.Z
+      - name: Install certificate on vanity Route
+        uses: bcgov/actions-openshift/cert-keeper@<sha> # vX.Y.Z
         with:
           hostname: ${{ vars.VANITY_HOST }}
           # Keep the existing Route name when migrating (legacy templates use
@@ -212,6 +215,14 @@ jobs:
           oc_namespace: ${{ vars.OC_NAMESPACE }}
           oc_server: ${{ vars.OC_SERVER }}
           oc_token: ${{ secrets.OC_TOKEN }}
+
+      - name: Notify on failure
+        if: failure()
+        uses: bcgov/actions/workflow-notifier@<sha> # vX.Y.Z
+        with:
+          title: "Cert Keeper failed"
+          notify_author: "true"
+          notify_codeowners: "fallback"
 ```
 
 To move from pre-supplied secrets to automatic Let's Encrypt renewals later, remove `tls_certificate`, `tls_private_key`, `tls_ca_certificate`, and `dry_run`, add the daily `schedule` trigger from [Usage](#usage), and delete the three `TLS_*` secrets from the `prod` environment.
