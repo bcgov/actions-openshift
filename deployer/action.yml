@@ -35,20 +35,11 @@ inputs:
     default: "true"
   parameters:
     description: |
-      Template parameters/variables to pass (non-secret only)
-      Example: -p ZONE=1234
-  secret_parameters:
-    description: |
-      Names of secret template parameters, one per line. Values are read
-      from environment variables of the same name set via env: on the
-      invoking step, so secret values never enter a parsed string.
-      Example (set the env value from the secrets context):
-        env:
-          DB_PASSWORD: <secret value>
-        with:
-          secret_parameters: |
-            DB_PASSWORD
-      Names colliding with this action's own variables are rejected.
+      Template parameters/variables to pass. $VAR and ${VAR} references
+      expand from environment variables set via env: on the invoking step
+      (the way to pass secrets); GitHub expressions also work. Unknown
+      variable names fail instead of deploying the literal reference.
+      Example: -p ZONE=1234 -p DB_PASSWORD="$DB_PASSWORD"
   timeout:
     description: |
       Timeout for deployment
@@ -176,8 +167,6 @@ runs:
       env:
         FILE: ${{ inputs.file }}
         PARAMETERS: ${{ inputs.parameters }}
-        SECRET_PARAMETERS: ${{ inputs.secret_parameters }}
-        SHARED_INPUTS: ${{ github.action_path }}/../shared/inputs.sh
         LITE_MODE: ${{ steps.inputs.outputs.lite_mode }}
         DEBUG: ${{ steps.inputs.outputs.debug }}
       run: |
@@ -196,41 +185,31 @@ runs:
         else
           ARGS=()
         fi
-        # Secret parameters: names only in the input, values from env vars of
-        # the same name (set via env: on the invoking step). Values are
-        # appended directly to ARGS, never parsed from a string.
-        if [ -n "${SECRET_PARAMETERS}" ]; then
-          # shellcheck source=/dev/null
-          source "$SHARED_INPUTS"
-          names="$(input_list secret_parameters "$SECRET_PARAMETERS")" || { echo "$names"; exit 1; }
-          while IFS= read -r name; do
-            [ -n "$name" ] || continue
-            if ! [[ "$name" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
-              echo "::error::secret_parameters entry is not a valid parameter name: ${name}"
-              exit 1
-            fi
-            # Action-local variables would shadow the caller's env value
+        # Expand $VAR/${VAR} references from env (legacy form: secrets via
+        # env: on the invoking step, referenced in parameters). Substitution
+        # is explicit, after xargs splitting, so values keep spaces/quotes
+        # and are never re-scanned. Unknown names fail loud instead of
+        # deploying the literal reference as the value.
+        for i in "${!ARGS[@]}"; do
+          arg="${ARGS[$i]}"
+          expanded=""
+          while [[ "$arg" =~ ^([^\$]*)\$(\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))(.*)$ ]]; do
+            name="${BASH_REMATCH[3]:-${BASH_REMATCH[4]}}"
             case "$name" in
-              name|names|arg|ARGS|ARGS_FILE|FILE|PARAMETERS|SECRET_PARAMETERS|SHARED_INPUTS|LITE_MODE|DEBUG)
-                echo "::error::secret_parameters entry ${name} is reserved by this action; rename the parameter"
+              FILE|PARAMETERS|LITE_MODE|DEBUG|ARGS|ARGS_FILE|TEMPLATE_FILE|LITE_FILE|arg|expanded|name|i)
+                echo "::error::parameters references \$${name}, which this action reserves; rename the env var on the invoking step"
                 exit 1
                 ;;
             esac
             if [ -z "${!name+x}" ]; then
-              echo "::error::secret_parameters lists ${name} but no env var ${name} is set on the invoking step"
+              echo "::error::parameters references \$${name} but no env var ${name} is set; set it via env: on the invoking step (for secrets, from the secrets context) or pass the value with a GitHub expression"
               exit 1
             fi
-            for arg in "${ARGS[@]}"; do
-              case "$arg" in
-                "${name}="*|"-p${name}="*|"--param=${name}="*|"-p${name}"|"--param=${name}")
-                  echo "::error::${name} is set in both parameters and secret_parameters"
-                  exit 1
-                  ;;
-              esac
-            done
-            ARGS+=("-p" "${name}=${!name}")
-          done <<< "$names"
-        fi
+            expanded+="${BASH_REMATCH[1]}${!name}"
+            arg="${BASH_REMATCH[5]}"
+          done
+          ARGS[$i]="${expanded}${arg}"
+        done
         umask 077
         TEMPLATE_FILE="$(mktemp "${RUNNER_TEMP}/deployer-template.XXXXXX")"
         echo "template_file=${TEMPLATE_FILE}" >> "${GITHUB_OUTPUT}"
