@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Refuses to let the install step rewrite a Route that is not this host's. The
-# install step applies the whole Route (host, backend, edge termination with a redirect), so
-# an existing Route with this name that serves another host, or terminates TLS
-# some other way, would be changed without a word. This runs before a
-# certificate is issued, so a refusal wastes none of the rate limit.
+# Refuses to let the install step touch a Route that is not this host's. On an
+# existing Route, install.sh patches only spec.tls (plus any specified
+# annotations), leaving spec.to, spec.path, spec.port, and alternateBackends
+# intact; this script rejects host/termination mismatches before a certificate
+# is issued so a refusal wastes none of the rate limit.
 set -euo pipefail
 
 ROUTE_NAME="${ROUTE_NAME:-}"
@@ -40,22 +40,14 @@ case "$r_term" in
 esac
 
 if [ -n "$r_svc" ] && [ "$r_svc" != "$TARGET_SERVICE" ]; then
-  echo "::warning title=cert-keeper::Route ${ROUTE_NAME} sends traffic to '${r_svc}'; it will be changed to '${TARGET_SERVICE}'."
+  echo "::warning title=cert-keeper::Route ${ROUTE_NAME} sends traffic to '${r_svc}'; existing-Route TLS patch leaves spec.to unchanged (ignoring '${TARGET_SERVICE}')."
 fi
 r_path_cmp="${r_path:-/}"
 req_path_cmp="${ROUTE_PATH:-/}"
-if [ "$r_path_cmp" != "$req_path_cmp" ]; then
-  if [ -z "$ROUTE_PATH" ]; then
-    echo "::warning title=cert-keeper::Route ${ROUTE_NAME} uses path '${r_path}'; without path input it will be stripped."
-  else
-    echo "::warning title=cert-keeper::Route ${ROUTE_NAME} uses path '${r_path:-/}'; it will be changed to '${ROUTE_PATH}'."
-  fi
+if [ -n "$ROUTE_PATH" ] && [ "$r_path_cmp" != "$req_path_cmp" ]; then
+  echo "::warning title=cert-keeper::Route ${ROUTE_NAME} uses path '${r_path:-/}'; existing-Route TLS patch leaves spec.path unchanged (ignoring '${ROUTE_PATH}')."
 fi
-if [ "$r_port" != "$TARGET_PORT" ]; then
-  if [ -z "$TARGET_PORT" ]; then
-    echo "::warning title=cert-keeper::Route ${ROUTE_NAME} uses targetPort '${r_port}'; without target_port input it will be stripped."
-  else
-    echo "::warning title=cert-keeper::Route ${ROUTE_NAME} uses targetPort '${r_port:-none}'; it will be changed to '${TARGET_PORT}'."
-  fi
+if [ -n "$TARGET_PORT" ] && [ "$r_port" != "$TARGET_PORT" ]; then
+  echo "::warning title=cert-keeper::Route ${ROUTE_NAME} uses targetPort '${r_port:-none}'; existing-Route TLS patch leaves spec.port unchanged (ignoring '${TARGET_PORT}')."
 fi
 echo "Route ${ROUTE_NAME} is the Route for ${r_host} (${r_term:-no TLS yet})."
