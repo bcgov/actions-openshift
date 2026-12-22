@@ -250,7 +250,7 @@ STUB
     GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" \
     "$SCRIPT"
   [ "$status" -eq 1 ]
-  grep -F 'Route app-vanity certificate does not match the certificate that was applied.' "$GITHUB_STEP_SUMMARY"
+  grep -F 'Route app-vanity certificate does not match the certificate that was patched.' "$GITHUB_STEP_SUMMARY"
   ! grep -F 'token-should-not-leak' "$GITHUB_STEP_SUMMARY"
   ! grep -F 'BEGIN PRIVATE KEY' "$GITHUB_STEP_SUMMARY"
   ! grep -F 'BEGIN CERTIFICATE' "$GITHUB_STEP_SUMMARY"

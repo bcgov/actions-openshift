@@ -15,15 +15,15 @@ inputs:
     description: "Service the Route sends traffic to."
     required: true
   path:
-    description: "Optional Route spec.path for path-based routing (e.g. /api). Leave empty for a root Route."
+    description: "Optional Route spec.path when creating a new path-based Route (e.g. /api). Existing Routes keep their live spec.path via TLS-only patch."
     required: false
     default: ""
   target_port:
-    description: "Optional Route spec.port.targetPort (port number 1-65535 or IANA port name: 1-15 lowercase alphanumeric/hyphen chars, at least one letter, no '--', e.g. 8080 or http)."
+    description: "Optional Route spec.port.targetPort when creating a new Route (port number 1-65535 or IANA port name: 1-15 lowercase alphanumeric/hyphen chars, at least one letter, no '--', e.g. 8080 or http). Existing Routes keep their live spec.port via TLS-only patch."
     required: false
     default: ""
   annotations:
-    description: "Optional Route metadata.annotations, one key=value per line (e.g. haproxy.router.openshift.io/timeout=300s)."
+    description: "Optional Route metadata.annotations, one key=value per line (e.g. haproxy.router.openshift.io/timeout=300s). Merged onto existing Routes; other annotations are preserved."
     required: false
     default: ""
   ca:
@@ -190,8 +190,8 @@ runs:
         oc_token: ${{ inputs.oc_token }}
         oc_version: ${{ inputs.oc_version }}
 
-    # Before issuing, so a refusal costs no certificate: the install step rewrites
-    # the whole Route, so it must be this host's own
+    # Before issuing, so a refusal costs no certificate: existing Routes get a
+    # TLS-only patch and new Routes are created, so the Route must be this host's own
     - name: Check the Route
       if: steps.decide.outputs.due == 'true' || steps.inputs.outputs.supplied == 'true'
       shell: bash

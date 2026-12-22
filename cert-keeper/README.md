@@ -48,7 +48,7 @@ When a certificate is due:
    - If the host is owned by a Route in another namespace the challenge Route is not admitted and the action fails fast.
 4. Waits for lego (`timeout`, default 300 s), copies the PEMs out with `oc exec` (retried for up to 15 minutes through API drops, with the Pod kept alive that long), and checks the leaf matches the host.
 5. Deletes the Pod, Service, NetworkPolicy and Route on success **and** failure. If a runner dies mid-run, sweep with `oc delete route,service,pod,networkpolicy -l app.kubernetes.io/managed-by=cert-keeper`.
-6. Installs the certificate: it checks the certificate, key and chain, creates the Route if it does not exist, saves the old certificate as a backup Secret, applies the new one and reads it back to confirm.
+6. Installs the certificate: it checks the certificate, key and chain, saves the old certificate as a backup Secret and patches `spec.tls` on an existing Route (or creates a missing Route with `oc apply`), and reads the certificate back to confirm.
 
 The ACME account key is ephemeral (one per run). Both containers use `goacme/lego`, pinned by digest.
 
@@ -73,7 +73,7 @@ The ACME account key is ephemeral (one per run). Both containers use `goacme/leg
    gh secret set OC_TOKEN --env prod   # paste the token when prompted
    ```
 
-4. **Token permissions.** Verify the workflow `OC_TOKEN` itself (not a personal cluster login) can `create`, `get`, and `delete` pods, services, networkpolicies, and routes (`list`, `get`, `create`, `patch` on routes), `create` on `pods/exec`, `get` on `pods/log`, and `get`, `create`, and `patch` on secrets (the install step lists routes, checks/creates/labels the backup Secret, and applies the Route). Check with `oc auth can-i --token="<OC_TOKEN>" -n abc123-prod ...`. Events are listed for diagnostics only.
+4. **Token permissions.** Verify the workflow `OC_TOKEN` itself (not a personal cluster login) can `create`, `get`, and `delete` pods, services, networkpolicies, and routes (`list`, `get`, `create`, `patch` on routes), `create` on `pods/exec`, `get` on `pods/log`, and `get`, `create`, and `patch` on secrets (the install step checks/creates/labels the backup Secret, patches existing Routes, or lists/creates new Routes). Check with `oc auth can-i --token="<OC_TOKEN>" -n abc123-prod ...`. Events are listed for diagnostics only.
 5. **Failure alerts (`CODEOWNERS`).** Ensure `.github/CODEOWNERS` or `.github/codeowners` contains at least one uncommented `@user` handle so `workflow-notifier` (`v0.14.0+`) can open an alert issue on failure without a checkout step.
 6. **Add the workflow** from [Usage](#usage) as `.github/workflows/cert-keeper.yml`, with your own Route and Service names, in a pull request.
 7. **First run.** Run it from the Actions tab. If the current certificate has a third or less of its lifetime left (or none), it renews immediately; otherwise it exits `due=false`. By default it asks for a real, browser-trusted certificate. To rehearse first, add `ca: letsencrypt-staging`, but be careful: staging installs an **untrusted** certificate on the Route, so browsers show a warning. The daily check only looks at dates and the host name, so it will not replace that certificate until a third of its life is left. After a rehearsal, run once with `force: true` and the default `ca` to put a trusted certificate back. Use staging only on a host nobody is using yet.
@@ -153,7 +153,7 @@ Pin to a release SHA, never `@main`. Also add the host to [`nr-cert-monitor`](ht
 
 ## Pre-supplied certificates (GitHub Secrets)
 
-Both modes are supported. Let's Encrypt self-renewal (above) is recommended when your team can use it; when you are required to use an organization-issued certificate (such as SwissSign) or are migrating from the removed `route-tls` action, pass `tls_certificate`, `tls_private_key`, and `tls_ca_certificate`. When all three are provided, `cert-keeper` skips the Let's Encrypt check and `lego` Pod, validates the PEMs with `openssl`, backs up the existing Route's certificate to a `<route_name>-backup-<hash>` Secret, and applies the Route.
+Both modes are supported. Let's Encrypt self-renewal (above) is recommended when your team can use it; when you are required to use an organization-issued certificate (such as SwissSign) or are migrating from the removed `route-tls` action, pass `tls_certificate`, `tls_private_key`, and `tls_ca_certificate`. When all three are provided, `cert-keeper` skips the Let's Encrypt check and `lego` Pod, validates the PEMs with `openssl`, backs up the existing Route's certificate to a `<route_name>-backup-<hash>` Secret, and patches `spec.tls` on the existing Route (or creates a new Route with `oc apply`).
 
 ### Package mapping (`prod` GitHub Environment secrets)
 
@@ -274,7 +274,7 @@ This per-Route pattern applies to **pre-supplied certificate mode** (below). In 
 | `tls_ca_certificate` | no | none | Pre-supplied issuing CA chain PEM (issuer of the leaf first) |
 | `dry_run` | no | `false` | Pre-supplied mode only: validate PEMs, log in, and check the Route without creating the backup Secret or applying |
 | `timeout` | no | `300` | Seconds to wait for issuance, at least 30 |
-| `oc_namespace`, `oc_server`, `oc_token` | yes | | The token needs create, get and delete on pods, services, routes and networkpolicies, `pods/exec`, pod logs, and create on secrets (see [Add a host](#add-a-host-step-by-step)) |
+| `oc_namespace`, `oc_server`, `oc_token` | yes | | The token needs create, get and delete on pods, services, networkpolicies, and routes (`list`, `get`, `create`, `patch` on routes), `pods/exec`, pod logs, and create on secrets (see [Add a host](#add-a-host-step-by-step)) |
 | `oc_version` | no | `""` | Override the oc version, >= 4.0. Leave unset: oc-runner selects the version that matches the cluster (edge cases only) |
 
 ## Outputs

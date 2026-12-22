@@ -311,6 +311,10 @@ if ! route_ref="$(oc get route "$ROUTE_NAME" --ignore-not-found -o name)"; then
   die "Could not read Route ${ROUTE_NAME}."
 fi
 
+if [ -n "$route_ref" ]; then
+  command -v jq >/dev/null || die "jq is required to patch an existing Route."
+fi
+
 # OpenShift admits one route per host+path pair. Only check when creating a new
 # Route; patching an existing Route leaves its host and path unchanged.
 if [ -z "$route_ref" ]; then
@@ -333,10 +337,12 @@ fi
 if [ "$DRY_RUN" = "true" ]; then
   if [ -n "$route_ref" ]; then
     route_state="Route ${ROUTE_NAME} exists."
+    dry_action="No Secret and no patch."
   else
     route_state="Route ${ROUTE_NAME} does not exist."
+    dry_action="No Secret and no apply."
   fi
-  echo "DRY RUN: cert/key match, host covered, logged in. ${route_state} No Secret and no apply. YAML at $ROUTE_OUT (contains the private key; not printed)."
+  echo "DRY RUN: cert/key match, host covered, logged in. ${route_state} ${dry_action} YAML at $ROUTE_OUT (contains the private key; not printed)."
   summarize "dry_run=true. Validated ${ROUTE_HOST}. ${route_state} The route was not changed."
   exit 0
 fi
@@ -367,24 +373,24 @@ else
 fi
 
 if [ -n "$route_ref" ]; then
-  command -v jq >/dev/null || die "jq is required to patch an existing Route."
   PATCH_OUT="$WORKDIR/route-patch.json"
   if [ -n "$ANNOTATIONS_YAML" ]; then
-    ANNOTATIONS_JSON="$(printf '{\n%s\n}\n' "$(printf '%s\n' "$ANNOTATIONS_YAML" | sed '$!s/$/,/')")"
+    ANNOTATIONS_FILE="$WORKDIR/annotations.json"
+    printf '{\n%s\n}\n' "$(printf '%s\n' "$ANNOTATIONS_YAML" | sed '$!s/$/,/' )" > "$ANNOTATIONS_FILE"
     jq -n \
       --rawfile cert "$CERT_PEM" \
       --rawfile key "$KEY_PEM" \
       --rawfile ca "$CA_PEM" \
-      --argjson annotations "$ANNOTATIONS_JSON" \
+      --slurpfile annotations "$ANNOTATIONS_FILE" \
       '{
-        metadata: { annotations: $annotations },
+        metadata: { annotations: $annotations[0] },
         spec: {
           tls: {
             termination: "edge",
             insecureEdgeTerminationPolicy: "Redirect",
-            certificate: $cert,
-            key: $key,
-            caCertificate: $ca
+            certificate: ($cert | gsub("\r\n"; "\n")),
+            key: ($key | gsub("\r\n"; "\n")),
+            caCertificate: ($ca | gsub("\r\n"; "\n"))
           }
         }
       }' > "$PATCH_OUT"
@@ -398,9 +404,9 @@ if [ -n "$route_ref" ]; then
           tls: {
             termination: "edge",
             insecureEdgeTerminationPolicy: "Redirect",
-            certificate: $cert,
-            key: $key,
-            caCertificate: $ca
+            certificate: ($cert | gsub("\r\n"; "\n")),
+            key: ($key | gsub("\r\n"; "\n")),
+            caCertificate: ($ca | gsub("\r\n"; "\n"))
           }
         }
       }' > "$PATCH_OUT"
@@ -408,24 +414,28 @@ if [ -n "$route_ref" ]; then
   # Patch only spec.tls (and specified annotations) so existing spec.path,
   # spec.port, spec.to, alternateBackends, and other fields stay intact.
   oc patch route "$ROUTE_NAME" --type=merge --patch-file "$PATCH_OUT"
+  op_noun="patch"
+  op_past="patched"
 else
   oc apply -f "$ROUTE_OUT"
+  op_noun="apply"
+  op_past="applied"
 fi
 
 if ! LIVE_CERT="$(oc get route "$ROUTE_NAME" -o jsonpath='{.spec.tls.certificate}')"; then
-  die "Could not read Route ${ROUTE_NAME} after apply."
+  die "Could not read Route ${ROUTE_NAME} after ${op_noun}."
 fi
-[ -n "$LIVE_CERT" ] || die "Route ${ROUTE_NAME} has no certificate after apply."
+[ -n "$LIVE_CERT" ] || die "Route ${ROUTE_NAME} has no certificate after ${op_noun}."
 if ! LIVE_PUB_SHA="$(printf '%s\n' "$LIVE_CERT" | openssl x509 -noout -pubkey 2>/dev/null | openssl pkey -pubin -outform der 2>/dev/null | sha256sum | cut -d' ' -f1)"; then
-  die "Route ${ROUTE_NAME} certificate could not be read after apply."
+  die "Route ${ROUTE_NAME} certificate could not be read after ${op_noun}."
 fi
 if [ -z "$LIVE_PUB_SHA" ] || [ "$LIVE_PUB_SHA" != "$CERT_PUB_SHA" ]; then
-  die "Route ${ROUTE_NAME} certificate does not match the certificate that was applied."
+  die "Route ${ROUTE_NAME} certificate does not match the certificate that was ${op_past}."
 fi
 if ! LIVE_NOT_AFTER="$(printf '%s\n' "$LIVE_CERT" | openssl x509 -noout -enddate 2>/dev/null | sed 's/^notAfter=//')"; then
-  die "Route ${ROUTE_NAME} certificate expiry could not be read after apply."
+  die "Route ${ROUTE_NAME} certificate expiry could not be read after ${op_noun}."
 fi
-[ -n "$LIVE_NOT_AFTER" ] || die "Route ${ROUTE_NAME} certificate has no expiry after apply."
+[ -n "$LIVE_NOT_AFTER" ] || die "Route ${ROUTE_NAME} certificate has no expiry after ${op_noun}."
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
   echo "not_after=${LIVE_NOT_AFTER}" >> "$GITHUB_OUTPUT"
 fi

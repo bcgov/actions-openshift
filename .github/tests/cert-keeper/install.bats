@@ -281,6 +281,20 @@ provision() {
   grep -Fx '    targetPort: 8080' "${D}/route.yml"
 }
 
+@test "existing route patch normalizes CRLF PEM line endings" {
+  sed 's/$/\r/' "${D}/leaf.pem" > "${D}/leaf-crlf.pem"
+  sed 's/$/\r/' "${D}/leaf.key" > "${D}/leaf-crlf.key"
+  sed 's/$/\r/' "${D}/int.pem" > "${D}/int-crlf.pem"
+  PATCH_CAPTURE="${D}/captured-patch.json" \
+    provision "${D}/leaf-crlf.pem" "${D}/leaf-crlf.key" "${D}/int-crlf.pem" false
+  [ "$status" -eq 0 ]
+  jq -e '
+    (.spec.tls.certificate | contains("\r") | not) and
+    (.spec.tls.key | contains("\r") | not) and
+    (.spec.tls.caCertificate | contains("\r") | not)
+  ' "${D}/captured-patch.json"
+}
+
 @test "existing route skips host+path collision check when path is omitted" {
   ROUTE_ROWS=$'app-root|app.example.gov.bc.ca|' \
     ROUTE_PATH="" \

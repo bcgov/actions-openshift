@@ -32,7 +32,7 @@ fi
 IFS='|' read -r r_host r_term r_svc r_path r_port <<< "$row"
 
 [ "${r_host,,}" = "${HOST,,}" ] \
-  || die "Route ${ROUTE_NAME} serves '${r_host}', not '${HOST}'." "Set route_name to the Route for ${HOST}, or to a new name. cert-keeper only rewrites a Route for the host it is given."
+  || die "Route ${ROUTE_NAME} serves '${r_host}', not '${HOST}'." "Set route_name to the Route for ${HOST}, or to a new name. cert-keeper only updates a Route for the host it is given."
 
 case "$r_term" in
   "" | edge) ;;
