@@ -19,7 +19,7 @@ inputs:
     required: false
     default: ""
   target_port:
-    description: "Optional Route spec.port.targetPort (numeric port 1-65535 or named Service port, e.g. 8080 or http)."
+    description: "Optional Route spec.port.targetPort (port number 1-65535 or IANA port name: 1-15 lowercase alphanumeric/hyphen chars, at least one letter, no '--', e.g. 8080 or http)."
     required: false
     default: ""
   annotations:

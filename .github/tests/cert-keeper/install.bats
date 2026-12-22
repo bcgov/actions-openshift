@@ -310,7 +310,7 @@ provision() {
   ROUTE_PATH="/api" ROUTE_TARGET_PORT="" \
     provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
   [ "$status" -eq 0 ]
-  grep -Fx '  path: /api' "${D}/route.yml"
+  grep -Fx '  path: "/api"' "${D}/route.yml"
   ! grep -q '^  port:' "${D}/route.yml"
 
   ROUTE_PATH="" ROUTE_TARGET_PORT="8080" \
@@ -322,25 +322,32 @@ provision() {
   ROUTE_PATH="/" ROUTE_TARGET_PORT="" \
     provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
   [ "$status" -eq 0 ]
-  grep -Fx '  path: /' "${D}/route.yml"
+  grep -Fx '  path: "/"' "${D}/route.yml"
+
+  for special in "/api:v1" "/@app" "/a+b"; do
+    ROUTE_PATH="$special" ROUTE_TARGET_PORT="" \
+      provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
+    [ "$status" -eq 0 ]
+    grep -Fx "  path: \"${special}\"" "${D}/route.yml"
+  done
 
   ROUTE_PATH="/api" ROUTE_TARGET_PORT="8080" \
     provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
   [ "$status" -eq 0 ]
-  grep -Fx '  path: /api' "${D}/route.yml"
+  grep -Fx '  path: "/api"' "${D}/route.yml"
   grep -Fx '  port:' "${D}/route.yml"
   grep -Fx '    targetPort: 8080' "${D}/route.yml"
 
   ROUTE_PATH="/admin" ROUTE_TARGET_PORT="8080-tcp" \
     provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
   [ "$status" -eq 0 ]
-  grep -Fx '  path: /admin' "${D}/route.yml"
+  grep -Fx '  path: "/admin"' "${D}/route.yml"
   grep -Fx '    targetPort: "8080-tcp"' "${D}/route.yml"
 }
 
 @test "invalid path and target_port fail with error and summary" {
   export GITHUB_STEP_SUMMARY="${D}/summary.md"
-  for bad in "api" "/api?x=1" "/api#frag" "/api bad" "/api:8080" "//api" "/api//v1" "/api/../etc" "/api/." "/api%ZZ" "/api/é"; do
+  for bad in "api" "/api?x=1" "/api#frag" "/api bad" '/api"x' "//api" "/api//v1" "/api/../etc" "/api/." "/api%ZZ" "/api/é"; do
     : > "$GITHUB_STEP_SUMMARY"
     LC_ALL=en_US.UTF-8 ROUTE_PATH="$bad" provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
     [ "$status" -eq 1 ]
@@ -357,12 +364,12 @@ provision() {
 }
 
 @test "path-based routes may share a host on distinct paths and collide on the same path" {
-  ROUTE_ROWS=$'app-root|app.example.gov.bc.ca|\napp-public|app.example.gov.bc.ca|/public\nno-host||/api' \
+  ROUTE_ROWS=$'app-root|app.example.gov.bc.ca|\napp-public|app.example.gov.bc.ca|/public\napp-api-slash|app.example.gov.bc.ca|/api/\nno-host||/api' \
     ROUTE_PATH="/api" \
     provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
   [ "$status" -eq 0 ]
 
-  ROUTE_ROWS=$'app-api-old|APP.example.gov.bc.ca|/api/' \
+  ROUTE_ROWS=$'app-api-old|APP.example.gov.bc.ca|/api' \
     ROUTE_PATH="/api" \
     provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
   [ "$status" -eq 1 ]

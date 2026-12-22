@@ -265,7 +265,7 @@ This per-Route pattern applies to **pre-supplied certificate mode** (below). In 
 | `route_name` | yes | | Route to create or update |
 | `target_service` | yes | | Service the Route sends traffic to |
 | `path` | no | none | Optional Route `spec.path` for path-based routing (e.g. `/api`). Leave empty for a root Route |
-| `target_port` | no | none | Optional Route `spec.port.targetPort` (port number `1`-`65535` or lowercase port name such as `http` or `8080-tcp`) |
+| `target_port` | no | none | Optional Route `spec.port.targetPort` (port number `1`-`65535` or IANA port name: `1`-`15` lowercase alphanumeric/hyphen chars, at least one letter, no `--`, e.g. `http` or `8080-tcp`) |
 | `annotations` | no | none | Optional Route `metadata.annotations`, one `key=value` per line (e.g. `haproxy.router.openshift.io/timeout=300s`) |
 | `ca` | no | `letsencrypt` | `letsencrypt` or `letsencrypt-staging`. An omitted value selects production |
 | `force` | no | `false` | Reissue now even if not due |

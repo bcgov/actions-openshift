@@ -236,7 +236,7 @@ spec:
   host: ${ROUTE_HOST}
 EOF
   if [ -n "$ROUTE_PATH" ]; then
-    printf '  path: %s\n' "$ROUTE_PATH"
+    printf '  path: "%s"\n' "$ROUTE_PATH"
   fi
   cat <<EOF
   to:

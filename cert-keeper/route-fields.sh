@@ -4,9 +4,6 @@
 
 normalize_route_path() {
   local p="${1:-}"
-  while [ "${#p}" -gt 1 ] && [ "${p%/}" != "$p" ]; do
-    p="${p%/}"
-  done
   [ -n "$p" ] || p="/"
   printf '%s' "$p"
 }
@@ -15,7 +12,7 @@ validate_route_path() {
   local LC_ALL=C
   local v="${1:-}"
   [ -n "$v" ] || return 0
-  if [[ ! "$v" =~ ^/[A-Za-z0-9._~/%-]*$ ]]; then
+  if [[ ! "$v" =~ ^/[A-Za-z0-9._~/:@+%-]*$ ]]; then
     echo "::error title=path: invalid format::Invalid path input: ${v//[^[:print:]]/?}. Start with '/' and use only ASCII URL path characters (e.g. /api)."
     return 1
   fi
