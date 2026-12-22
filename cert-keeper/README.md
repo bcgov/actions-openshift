@@ -58,7 +58,7 @@ The ACME account key is ephemeral (one per run). Both containers use `goacme/leg
 - **Temporary objects:** the `cert-keeper-<hash>` Pod, Service, NetworkPolicy and challenge Route, deleted at the end.
 - **One Route:** `route_name`, which the install step rewrites whole: the host, optional `path`, the backend service, optional `target_port`, optional `annotations`, and edge TLS with an HTTP redirect. So before it spends a certificate, `cert-keeper` refuses if that Route already exists and serves a different host, or terminates TLS as `passthrough` or `reencrypt`. A different backend service, `spec.path`, or `spec.port.targetPort` only warns. A Route that does not exist yet is created. Any Route `metadata.annotations` you want kept (such as `haproxy.router.openshift.io/timeout`) must be passed via `annotations`, and any `spec.path` or `spec.port.targetPort` must be passed via `path` and `target_port`, so `oc apply` does not drop them.
 - **Other Routes:** never changed. Multiple path-based Routes may share a host as long as each has a distinct `spec.path`; another Route name claiming the same host and path stops the install.
-- **Any public hostname works,** not only `*.nrs.gov.bc.ca`: one lowercase FQDN whose DNS points at this cluster's router, with port 80 reachable. A host whose DNS points elsewhere fails validation and leaves nothing behind. Call the action once per host; wildcards are not supported.
+- **Any public hostname works,** not only `*.nrs.gov.bc.ca`: one lowercase FQDN whose DNS points at this cluster's router, with port 80 reachable. A host whose DNS points elsewhere fails validation and leaves nothing behind. In Let's Encrypt mode, call the action once per host; for multiple path-based Routes sharing one host, use pre-supplied certificate mode (see [Path-based Routes](#path-based-routes-multiple-routes-on-one-host)). Wildcards are not supported.
 
 ## Add a host, step by step
 
@@ -237,6 +237,8 @@ To move from pre-supplied secrets to automatic Let's Encrypt renewals later, rem
 ### Path-based Routes (multiple Routes on one host)
 
 If an application shares one hostname across multiple Routes (for example `/`, `/api`, and `/admin`), invoke `cert-keeper` once per Route with its own `route_name`, `target_service`, `path`, and (when needed) `target_port`. `cert-keeper` allows multiple Routes on the same host when their normalized `spec.path` values differ, and still stops if another Route already claims the same host and path.
+
+This per-Route pattern applies to **pre-supplied certificate mode** (below). In Let's Encrypt mode, the first invocation installs a fresh certificate on the shared host, so subsequent invocations see a healthy certificate during `check.sh`/`decide.sh` and skip (`due=false`) without updating their Routes (and passing `force: true` spends one rate-limit slot per Route).
 
 ```yaml
 - uses: bcgov/actions-openshift/cert-keeper@<sha> # vX.Y.Z

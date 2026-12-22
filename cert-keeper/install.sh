@@ -314,13 +314,13 @@ fi
 # OpenShift admits one route per host+path pair. A second route with the same
 # host and path is created and then Rejected.
 req_path_norm="$(normalize_route_path "$ROUTE_PATH")"
-if ! host_rows="$(oc get route -o 'jsonpath={range .items[*]}{.metadata.name}{"\t"}{.spec.host}{"\t"}{.spec.path}{"\n"}{end}')"; then
+if ! host_rows="$(oc get route -o 'jsonpath={range .items[*]}{.metadata.name}|{.spec.host}|{.spec.path}{"\n"}{end}')"; then
   die "Could not list Routes."
 fi
-while IFS=$'\t' read -r other_name other_host other_path; do
+while IFS='|' read -r other_name other_host other_path; do
   [ -n "$other_name" ] || continue
   other_path_norm="$(normalize_route_path "$other_path")"
-  if [ "$other_host" = "$ROUTE_HOST" ] && [ "$other_name" != "$ROUTE_NAME" ] && [ "$other_path_norm" = "$req_path_norm" ]; then
+  if [ "${other_host,,}" = "${ROUTE_HOST,,}" ] && [ "$other_name" != "$ROUTE_NAME" ] && [ "$other_path_norm" = "$req_path_norm" ]; then
     if [ "$req_path_norm" = "/" ]; then
       die "Host ${ROUTE_HOST} is already claimed by route ${other_name}. ${ROUTE_NAME} would be rejected."
     fi

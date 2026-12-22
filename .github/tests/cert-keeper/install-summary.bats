@@ -73,7 +73,7 @@ case "$1" in
   get)
     case "$*" in
       *spec.host*)
-        printf 'app-prod-frontend-vanity\tapp.example.gov.bc.ca\n'
+        printf 'app-prod-frontend-vanity|app.example.gov.bc.ca|\n'
         ;;
       *)
         exit 0

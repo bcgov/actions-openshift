@@ -13,9 +13,6 @@ ROUTE_PATH="${ROUTE_PATH:-}"
 TARGET_PORT="${TARGET_PORT:-}"
 OC="${OC:-oc}"
 
-# shellcheck source=/dev/null
-source "$(dirname "${BASH_SOURCE[0]}")/route-fields.sh"
-
 die() {
   echo "::error title=cert-keeper::$1"
   echo "Fix: $2"
@@ -45,20 +42,20 @@ esac
 if [ -n "$r_svc" ] && [ "$r_svc" != "$TARGET_SERVICE" ]; then
   echo "::warning title=cert-keeper::Route ${ROUTE_NAME} sends traffic to '${r_svc}'; it will be changed to '${TARGET_SERVICE}'."
 fi
-r_path_norm="$(normalize_route_path "$r_path")"
-req_path_norm="$(normalize_route_path "$ROUTE_PATH")"
-if [ "$r_path_norm" != "$req_path_norm" ]; then
+r_path_cmp="${r_path:-/}"
+req_path_cmp="${ROUTE_PATH:-/}"
+if [ "$r_path_cmp" != "$req_path_cmp" ]; then
   if [ -z "$ROUTE_PATH" ]; then
     echo "::warning title=cert-keeper::Route ${ROUTE_NAME} uses path '${r_path}'; without path input it will be stripped."
   else
     echo "::warning title=cert-keeper::Route ${ROUTE_NAME} uses path '${r_path:-/}'; it will be changed to '${ROUTE_PATH}'."
   fi
 fi
-if [ -n "$r_port" ] && [ "$r_port" != "$TARGET_PORT" ]; then
+if [ "$r_port" != "$TARGET_PORT" ]; then
   if [ -z "$TARGET_PORT" ]; then
     echo "::warning title=cert-keeper::Route ${ROUTE_NAME} uses targetPort '${r_port}'; without target_port input it will be stripped."
   else
-    echo "::warning title=cert-keeper::Route ${ROUTE_NAME} uses targetPort '${r_port}'; it will be changed to '${TARGET_PORT}'."
+    echo "::warning title=cert-keeper::Route ${ROUTE_NAME} uses targetPort '${r_port:-none}'; it will be changed to '${TARGET_PORT}'."
   fi
 fi
 echo "Route ${ROUTE_NAME} is the Route for ${r_host} (${r_term:-no TLS yet})."

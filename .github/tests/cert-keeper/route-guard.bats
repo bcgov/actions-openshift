@@ -73,6 +73,10 @@ STUB
   ROUTE_PATH=/api TARGET_PORT=8080 ROUTE_ROW='app.example.gov.bc.ca|edge|app-frontend|/api|8080' run bash "$GUARD"
   [ "$status" -eq 0 ]
   [[ "$output" != *"::warning"* ]]
+
+  ROUTE_PATH=/ TARGET_PORT='' ROUTE_ROW='app.example.gov.bc.ca|edge|app-frontend||' run bash "$GUARD"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"::warning"* ]]
 }
 
 @test "omitting or changing existing path or target_port warns" {
@@ -85,4 +89,12 @@ STUB
   [ "$status" -eq 0 ]
   [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses path '/api'; it will be changed to '/v2'."* ]]
   [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses targetPort '8080'; it will be changed to '9090'."* ]]
+
+  ROUTE_PATH=/api/ TARGET_PORT=8080 ROUTE_ROW='app.example.gov.bc.ca|edge|app-frontend|/api|8080' run bash "$GUARD"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses path '/api'; it will be changed to '/api/'."* ]]
+
+  ROUTE_PATH='' TARGET_PORT=8080 ROUTE_ROW='app.example.gov.bc.ca|edge|app-frontend||' run bash "$GUARD"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses targetPort 'none'; it will be changed to '8080'."* ]]
 }
