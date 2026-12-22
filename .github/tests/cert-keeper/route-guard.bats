@@ -53,7 +53,7 @@ STUB
 @test "a different backend service only warns" {
   ROUTE_ROW='app.example.gov.bc.ca|edge|old-service' run bash "$GUARD"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity sends traffic to 'old-service'; it will be changed to 'app-frontend'"* ]]
+  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity sends traffic to 'old-service'; existing-Route TLS patch leaves spec.to unchanged (ignoring 'app-frontend')."* ]]
 }
 
 @test "an unreadable API fails loudly instead of assuming the Route is absent" {
@@ -79,22 +79,21 @@ STUB
   [[ "$output" != *"::warning"* ]]
 }
 
-@test "omitting or changing existing path or target_port warns" {
+@test "omitting path or target_port preserves existing values without warning; differing explicit inputs warn" {
   ROUTE_PATH='' TARGET_PORT='' ROUTE_ROW='app.example.gov.bc.ca|edge|app-frontend|/api|8080' run bash "$GUARD"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses path '/api'; without path input it will be stripped."* ]]
-  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses targetPort '8080'; without target_port input it will be stripped."* ]]
+  [[ "$output" != *"::warning"* ]]
 
   ROUTE_PATH=/v2 TARGET_PORT=9090 ROUTE_ROW='app.example.gov.bc.ca|edge|app-frontend|/api|8080' run bash "$GUARD"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses path '/api'; it will be changed to '/v2'."* ]]
-  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses targetPort '8080'; it will be changed to '9090'."* ]]
+  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses path '/api'; existing-Route TLS patch leaves spec.path unchanged (ignoring '/v2')."* ]]
+  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses targetPort '8080'; existing-Route TLS patch leaves spec.port unchanged (ignoring '9090')."* ]]
 
   ROUTE_PATH=/api/ TARGET_PORT=8080 ROUTE_ROW='app.example.gov.bc.ca|edge|app-frontend|/api|8080' run bash "$GUARD"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses path '/api'; it will be changed to '/api/'."* ]]
+  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses path '/api'; existing-Route TLS patch leaves spec.path unchanged (ignoring '/api/')."* ]]
 
   ROUTE_PATH='' TARGET_PORT=8080 ROUTE_ROW='app.example.gov.bc.ca|edge|app-frontend||' run bash "$GUARD"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses targetPort 'none'; it will be changed to '8080'."* ]]
+  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses targetPort 'none'; existing-Route TLS patch leaves spec.port unchanged (ignoring '8080')."* ]]
 }

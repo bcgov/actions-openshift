@@ -34,16 +34,25 @@ if [ "$1" = "get" ] && [ "$(grep -c '^get ' "$OC_LOG")" -le "${OC_GET_DROPS:-0}"
   echo "dial tcp 192.0.2.1:6443: connect: connection refused" >&2
   exit 1
 fi
-if [ -n "${OC_X509_APPLY-}" ] && [ "$1" = "apply" ]; then
+if [ -n "${OC_X509_APPLY-}" ] && { [ "$1" = "apply" ] || [ "$1" = "patch" ]; }; then
   echo "Unable to connect to the server: x509: certificate signed by unknown authority" >&2
   exit 1
 fi
-if [ -n "${OC_FORBID_APPLY-}" ] && [ "$1" = "apply" ]; then
+if [ -n "${OC_FORBID_APPLY-}" ] && { [ "$1" = "apply" ] || [ "$1" = "patch" ]; }; then
   echo "Error from server (Forbidden): routes are forbidden" >&2
   exit 1
 fi
 case "$1" in
   whoami) exit 1 ;;
+  patch)
+    prev=""
+    for arg in "$@"; do
+      if [ "$prev" = "--patch-file" ] && [ -n "${PATCH_CAPTURE-}" ]; then
+        cp "$arg" "$PATCH_CAPTURE"
+      fi
+      prev="$arg"
+    done
+    ;;
   get)
     case "$*" in
       *spec.host*)
@@ -53,7 +62,11 @@ case "$1" in
       *spec.tls.key*) printf '%s' "$ROUTE_KEY" ;;
       *spec.tls.certificate*) cat "$LEAF" ;;
       "get secret "*) exit 1 ;;
-      *) printf 'route.route.openshift.io/%s\n' "$3" ;;
+      *)
+        if [ -z "${ROUTE_ABSENT-}" ]; then
+          printf 'route.route.openshift.io/%s\n' "$3"
+        fi
+        ;;
     esac
     ;;
 esac
@@ -76,6 +89,8 @@ provision() {
     RETRY_DELAY=0 \
     LEAF="${D}/leaf.pem" \
     ROUTE_KEY="${ROUTE_KEY-present}" \
+    ROUTE_ABSENT="${ROUTE_ABSENT-}" \
+    PATCH_CAPTURE="${PATCH_CAPTURE-}" \
     ROUTE_HOST="${ROUTE_HOST_OVERRIDE:-app.example.gov.bc.ca}" \
     ROUTE_NAME=app-vanity \
     TARGET_SERVICE=app \
@@ -217,13 +232,76 @@ provision() {
   [[ "$output" == *"Fix: Decrypt it first (asks for the passphrase): openssl pkey -in key.pem -out key-decrypted.pem."* ]]
 }
 
-@test "existing route TLS is backed up before apply" {
-  provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem" false
+@test "existing route TLS is backed up before TLS-only merge patch" {
+  PATCH_CAPTURE="${D}/captured-patch.json" \
+    provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem" false
   [ "$status" -eq 0 ]
   [[ "$output" == *"Certificates archived to secret: app-vanity-backup-"* ]]
   create="$(grep -n '^create secret generic' "$OC_LOG" | cut -d: -f1)"
-  apply="$(grep -n '^apply ' "$OC_LOG" | cut -d: -f1)"
-  [ -n "$create" ] && [ -n "$apply" ] && [ "$create" -lt "$apply" ]
+  patch="$(grep -n '^patch route app-vanity$' "$OC_LOG" | cut -d: -f1)"
+  [ -n "$create" ] && [ -n "$patch" ] && [ "$create" -lt "$patch" ]
+  ! grep -q '^apply ' "$OC_LOG"
+  [ -f "${D}/captured-patch.json" ]
+  jq -e '
+    (keys == ["spec"]) and
+    (.spec | keys == ["tls"]) and
+    (.spec.tls.termination == "edge") and
+    (.spec.tls.insecureEdgeTerminationPolicy == "Redirect") and
+    (.spec.tls.certificate | contains("BEGIN CERTIFICATE")) and
+    (.spec.tls.key | contains("BEGIN PRIVATE KEY")) and
+    (.spec.tls.caCertificate | contains("BEGIN CERTIFICATE"))
+  ' "${D}/captured-patch.json"
+  # No PEM material on oc argv (log captures only $1 $2 $3, and patch uses --patch-file)
+  ! grep -q 'BEGIN ' "$OC_LOG"
+}
+
+@test "existing route patch merges annotations when set without touching routing fields" {
+  PATCH_CAPTURE="${D}/captured-patch.json" \
+    ROUTE_ANNOTATIONS="$(printf '%s\n' \
+      'haproxy.router.openshift.io/timeout=300s' \
+      "'example.com/note=say \"hi\": 300'")" \
+    provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem" false
+  [ "$status" -eq 0 ]
+  jq -e '
+    (keys | sort == ["metadata", "spec"]) and
+    (.metadata | keys == ["annotations"]) and
+    (.metadata.annotations["haproxy.router.openshift.io/timeout"] == "300s") and
+    (.metadata.annotations["example.com/note"] == "say \"hi\": 300") and
+    (.spec | keys == ["tls"])
+  ' "${D}/captured-patch.json"
+}
+
+@test "new route is created with oc apply instead of oc patch" {
+  ROUTE_ABSENT=1 ROUTE_PATH="/api" ROUTE_TARGET_PORT="8080" \
+    provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem" false
+  [ "$status" -eq 0 ]
+  grep -q '^apply ' "$OC_LOG"
+  ! grep -q '^patch ' "$OC_LOG"
+  grep -Fx '  path: "/api"' "${D}/route.yml"
+  grep -Fx '    targetPort: 8080' "${D}/route.yml"
+}
+
+@test "existing route patch normalizes CRLF PEM line endings" {
+  sed 's/$/\r/' "${D}/leaf.pem" > "${D}/leaf-crlf.pem"
+  sed 's/$/\r/' "${D}/leaf.key" > "${D}/leaf-crlf.key"
+  sed 's/$/\r/' "${D}/int.pem" > "${D}/int-crlf.pem"
+  PATCH_CAPTURE="${D}/captured-patch.json" \
+    provision "${D}/leaf-crlf.pem" "${D}/leaf-crlf.key" "${D}/int-crlf.pem" false
+  [ "$status" -eq 0 ]
+  jq -e '
+    (.spec.tls.certificate | contains("\r") | not) and
+    (.spec.tls.key | contains("\r") | not) and
+    (.spec.tls.caCertificate | contains("\r") | not)
+  ' "${D}/captured-patch.json"
+}
+
+@test "existing route skips host+path collision check when path is omitted" {
+  ROUTE_ROWS=$'app-root|app.example.gov.bc.ca|' \
+    ROUTE_PATH="" \
+    PATCH_CAPTURE="${D}/captured-patch.json" \
+    provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem" false
+  [ "$status" -eq 0 ]
+  grep -q '^patch route app-vanity$' "$OC_LOG"
 }
 
 @test "route without an inline key says there is nothing to back up" {
@@ -233,31 +311,32 @@ provision() {
   ! grep -q '^create ' "$OC_LOG"
 }
 
-@test "API drops are retried and the route is still applied" {
+@test "API drops are retried and the route is still patched" {
   OC_GET_DROPS=3 provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem" false
   [ "$status" -eq 0 ]
   [[ "$output" == *"attempt 3 of 12"* ]]
   # The warning must not leak into a captured value
   [[ "$output" == *"Existing route found"* ]]
-  grep -q '^apply ' "$OC_LOG"
+  grep -q '^patch route app-vanity$' "$OC_LOG"
 }
 
 @test "an API outage past the last attempt fails" {
   OC_GET_DROPS=99 OC_ATTEMPTS=2 provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem" false
   [ "$status" -ne 0 ]
+  ! grep -q '^patch ' "$OC_LOG"
   ! grep -q '^apply ' "$OC_LOG"
 }
 
 @test "a TLS verification failure is not retried" {
   OC_X509_APPLY=1 provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem" false
   [ "$status" -ne 0 ]
-  [ "$(grep -c '^apply ' "$OC_LOG")" -eq 1 ]
+  [ "$(grep -c '^patch ' "$OC_LOG")" -eq 1 ]
 }
 
 @test "a non-network oc failure is not retried" {
   OC_FORBID_APPLY=1 provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem" false
   [ "$status" -ne 0 ]
-  [ "$(grep -c '^apply ' "$OC_LOG")" -eq 1 ]
+  [ "$(grep -c '^patch ' "$OC_LOG")" -eq 1 ]
   [[ "$output" == *"Forbidden"* ]]
 }
 
@@ -364,18 +443,21 @@ provision() {
 }
 
 @test "path-based routes may share a host on distinct paths and collide on the same path" {
-  ROUTE_ROWS=$'app-root|app.example.gov.bc.ca|\napp-public|app.example.gov.bc.ca|/public\napp-api-slash|app.example.gov.bc.ca|/api/\nno-host||/api' \
+  ROUTE_ABSENT=1 \
+    ROUTE_ROWS=$'app-root|app.example.gov.bc.ca|\napp-public|app.example.gov.bc.ca|/public\napp-api-slash|app.example.gov.bc.ca|/api/\nno-host||/api' \
     ROUTE_PATH="/api" \
     provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
   [ "$status" -eq 0 ]
 
-  ROUTE_ROWS=$'app-api-old|APP.example.gov.bc.ca|/api' \
+  ROUTE_ABSENT=1 \
+    ROUTE_ROWS=$'app-api-old|APP.example.gov.bc.ca|/api' \
     ROUTE_PATH="/api" \
     provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
   [ "$status" -eq 1 ]
   [[ "$output" == *"Host app.example.gov.bc.ca path /api is already claimed by route app-api-old. app-vanity would be rejected."* ]]
 
-  ROUTE_ROWS=$'app-api-only|app.example.gov.bc.ca|/api' \
+  ROUTE_ABSENT=1 \
+    ROUTE_ROWS=$'app-api-only|app.example.gov.bc.ca|/api' \
     ROUTE_PATH="" \
     provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
   [ "$status" -eq 0 ]
