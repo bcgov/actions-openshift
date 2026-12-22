@@ -107,6 +107,7 @@ parse_inputs() {
   ' "${BATS_TEST_DIRNAME}/../../../cert-keeper/action.yml" > "$script"
   SHARED_INPUTS="${BATS_TEST_DIRNAME}/../../../shared/inputs.sh" \
     ANNOTATIONS_HELPER="${BATS_TEST_DIRNAME}/../../../cert-keeper/annotations.sh" \
+    ROUTE_FIELDS_HELPER="${BATS_TEST_DIRNAME}/../../../cert-keeper/route-fields.sh" \
     bash "$script"
 }
 
@@ -153,4 +154,29 @@ parse_inputs() {
     HAS_CERT=false HAS_KEY=false HAS_CA=false run parse_inputs
   [ "$status" -eq 1 ]
   [[ "$output" == *"::error title=annotations: invalid format::"* ]]
+}
+
+@test "parse inputs: valid path and target_port pass and invalid values fail early" {
+  INPUT_CA="" INPUT_FORCE="" INPUT_DRY_RUN="" INPUT_PATH="/api/v1" INPUT_TARGET_PORT="8080" \
+    HAS_CERT=false HAS_KEY=false HAS_CA=false run parse_inputs
+  [ "$status" -eq 0 ]
+
+  INPUT_CA="" INPUT_FORCE="" INPUT_DRY_RUN="" INPUT_PATH="/api" INPUT_TARGET_PORT="8080-tcp" \
+    HAS_CERT=false HAS_KEY=false HAS_CA=false run parse_inputs
+  [ "$status" -eq 0 ]
+
+  INPUT_CA="" INPUT_FORCE="" INPUT_DRY_RUN="" INPUT_PATH="api" INPUT_TARGET_PORT="" \
+    HAS_CERT=false HAS_KEY=false HAS_CA=false run parse_inputs
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"::error title=path: invalid format::"* ]]
+
+  INPUT_CA="" INPUT_FORCE="" INPUT_DRY_RUN="" INPUT_PATH="/api" INPUT_TARGET_PORT="65536" \
+    HAS_CERT=false HAS_KEY=false HAS_CA=false run parse_inputs
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"::error title=target_port: invalid port::"* ]]
+
+  INPUT_CA="" INPUT_FORCE="" INPUT_DRY_RUN="" INPUT_PATH="/api" INPUT_TARGET_PORT="080" \
+    HAS_CERT=false HAS_KEY=false HAS_CA=false run parse_inputs
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"::error title=target_port: invalid port::"* ]]
 }

@@ -46,7 +46,9 @@ case "$1" in
   whoami) exit 1 ;;
   get)
     case "$*" in
-      *spec.host*) ;;
+      *spec.host*)
+        [ -z "${ROUTE_ROWS-}" ] || printf '%s\n' "$ROUTE_ROWS"
+        ;;
       *caCertificate*) printf 'ca\n' ;;
       *spec.tls.key*) printf '%s' "$ROUTE_KEY" ;;
       *spec.tls.certificate*) cat "$LEAF" ;;
@@ -77,6 +79,9 @@ provision() {
     ROUTE_HOST="${ROUTE_HOST_OVERRIDE:-app.example.gov.bc.ca}" \
     ROUTE_NAME=app-vanity \
     TARGET_SERVICE=app \
+    ROUTE_PATH="${ROUTE_PATH-}" \
+    ROUTE_TARGET_PORT="${ROUTE_TARGET_PORT-}" \
+    ROUTE_ROWS="${ROUTE_ROWS-}" \
     ROUTE_ANNOTATIONS="${ROUTE_ANNOTATIONS-}" \
     TLS_CERTIFICATE_FILE="$1" \
     TLS_PRIVATE_KEY_FILE="$2" \
@@ -294,4 +299,60 @@ provision() {
     [[ "$output" == *"::error title=annotations:"* ]]
     grep -F 'Invalid annotations input.' "$GITHUB_STEP_SUMMARY"
   done
+}
+
+@test "route omits path and port when unset and renders path and numeric or named targetPort" {
+  provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
+  [ "$status" -eq 0 ]
+  ! grep -q '^  path:' "${D}/route.yml"
+  ! grep -q '^  port:' "${D}/route.yml"
+
+  ROUTE_PATH="/api" ROUTE_TARGET_PORT="8080" \
+    provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
+  [ "$status" -eq 0 ]
+  grep -Fx '  path: /api' "${D}/route.yml"
+  grep -Fx '  port:' "${D}/route.yml"
+  grep -Fx '    targetPort: 8080' "${D}/route.yml"
+
+  ROUTE_PATH="/admin" ROUTE_TARGET_PORT="8080-tcp" \
+    provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
+  [ "$status" -eq 0 ]
+  grep -Fx '  path: /admin' "${D}/route.yml"
+  grep -Fx '    targetPort: "8080-tcp"' "${D}/route.yml"
+}
+
+@test "invalid path and target_port fail with error and summary" {
+  export GITHUB_STEP_SUMMARY="${D}/summary.md"
+  for bad in "api" "/api?x=1" "/api#frag" "/api bad" "/api:8080"; do
+    : > "$GITHUB_STEP_SUMMARY"
+    ROUTE_PATH="$bad" provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"::error title=path: invalid format::"* ]]
+    grep -F 'Invalid path input.' "$GITHUB_STEP_SUMMARY"
+  done
+  for bad in "0" "080" "65536" "99999999999999999999" "HTTP" "-http" "http_80"; do
+    : > "$GITHUB_STEP_SUMMARY"
+    ROUTE_TARGET_PORT="$bad" provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"::error title=target_port:"* ]]
+    grep -F 'Invalid target_port input.' "$GITHUB_STEP_SUMMARY"
+  done
+}
+
+@test "path-based routes may share a host on distinct paths and collide on the same path" {
+  ROUTE_ROWS=$'app-root\tapp.example.gov.bc.ca\t\napp-public\tapp.example.gov.bc.ca\t/public' \
+    ROUTE_PATH="/api" \
+    provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
+  [ "$status" -eq 0 ]
+
+  ROUTE_ROWS=$'app-api-old\tapp.example.gov.bc.ca\t/api/' \
+    ROUTE_PATH="/api" \
+    provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Host app.example.gov.bc.ca path /api is already claimed by route app-api-old. app-vanity would be rejected."* ]]
+
+  ROUTE_ROWS=$'app-api-only\tapp.example.gov.bc.ca\t/api' \
+    ROUTE_PATH="" \
+    provision "${D}/leaf.pem" "${D}/leaf.key" "${D}/int.pem"
+  [ "$status" -eq 0 ]
 }

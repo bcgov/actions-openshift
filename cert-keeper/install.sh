@@ -4,6 +4,8 @@
 set -euo pipefail
 
 DRY_RUN="${DRY_RUN:-false}"
+ROUTE_PATH="${ROUTE_PATH:-}"
+ROUTE_TARGET_PORT="${ROUTE_TARGET_PORT:-}"
 TLS_CA_CERTIFICATE="${TLS_CA_CERTIFICATE:-}"
 OC_NAMESPACE="${OC_NAMESPACE:-}"
 OC_SERVER="${OC_SERVER:-}"
@@ -117,6 +119,23 @@ if ! ANNOTATIONS_YAML="$(parse_annotations "${ROUTE_ANNOTATIONS:-}")"; then
   exit 1
 fi
 
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/route-fields.sh"
+if ! ROUTE_PATH_ERR="$(validate_route_path "$ROUTE_PATH")"; then
+  echo "$ROUTE_PATH_ERR"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    printf '%s\n' "### Route TLS" "" "- dry_run=${DRY_RUN}. Failed: Invalid path input." >> "$GITHUB_STEP_SUMMARY"
+  fi
+  exit 1
+fi
+if ! TARGET_PORT_ERR="$(validate_target_port "$ROUTE_TARGET_PORT")"; then
+  echo "$TARGET_PORT_ERR"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    printf '%s\n' "### Route TLS" "" "- dry_run=${DRY_RUN}. Failed: Invalid target_port input." >> "$GITHUB_STEP_SUMMARY"
+  fi
+  exit 1
+fi
+
 umask 077
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
@@ -215,10 +234,25 @@ EOF
   cat <<EOF
 spec:
   host: ${ROUTE_HOST}
+EOF
+  if [ -n "$ROUTE_PATH" ]; then
+    printf '  path: %s\n' "$ROUTE_PATH"
+  fi
+  cat <<EOF
   to:
     kind: Service
     name: ${TARGET_SERVICE}
     weight: 100
+EOF
+  if [ -n "$ROUTE_TARGET_PORT" ]; then
+    echo "  port:"
+    if [[ "$ROUTE_TARGET_PORT" =~ ^[0-9]+$ ]]; then
+      printf '    targetPort: %s\n' "$ROUTE_TARGET_PORT"
+    else
+      printf '    targetPort: "%s"\n' "$ROUTE_TARGET_PORT"
+    fi
+  fi
+  cat <<EOF
   tls:
     termination: edge
     insecureEdgeTerminationPolicy: Redirect
@@ -277,14 +311,20 @@ if ! route_ref="$(oc get route "$ROUTE_NAME" --ignore-not-found -o name)"; then
   die "Could not read Route ${ROUTE_NAME}."
 fi
 
-# OpenShift admits one route per host. A second name is created and then Rejected.
-if ! host_rows="$(oc get route -o 'jsonpath={range .items[*]}{.metadata.name}{"\t"}{.spec.host}{"\n"}{end}')"; then
+# OpenShift admits one route per host+path pair. A second route with the same
+# host and path is created and then Rejected.
+req_path_norm="$(normalize_route_path "$ROUTE_PATH")"
+if ! host_rows="$(oc get route -o 'jsonpath={range .items[*]}{.metadata.name}{"\t"}{.spec.host}{"\t"}{.spec.path}{"\n"}{end}')"; then
   die "Could not list Routes."
 fi
-while IFS=$'\t' read -r other_name other_host; do
+while IFS=$'\t' read -r other_name other_host other_path; do
   [ -n "$other_name" ] || continue
-  if [ "$other_host" = "$ROUTE_HOST" ] && [ "$other_name" != "$ROUTE_NAME" ]; then
-    die "Host ${ROUTE_HOST} is already claimed by route ${other_name}. ${ROUTE_NAME} would be rejected."
+  other_path_norm="$(normalize_route_path "$other_path")"
+  if [ "$other_host" = "$ROUTE_HOST" ] && [ "$other_name" != "$ROUTE_NAME" ] && [ "$other_path_norm" = "$req_path_norm" ]; then
+    if [ "$req_path_norm" = "/" ]; then
+      die "Host ${ROUTE_HOST} is already claimed by route ${other_name}. ${ROUTE_NAME} would be rejected."
+    fi
+    die "Host ${ROUTE_HOST} path ${req_path_norm} is already claimed by route ${other_name}. ${ROUTE_NAME} would be rejected."
   fi
 done <<< "$host_rows"
 

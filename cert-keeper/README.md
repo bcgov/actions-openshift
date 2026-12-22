@@ -56,14 +56,14 @@ The ACME account key is ephemeral (one per run). Both containers use `goacme/leg
 
 - **One namespace:** `oc_namespace`, and only what the token allows. Nothing outside it.
 - **Temporary objects:** the `cert-keeper-<hash>` Pod, Service, NetworkPolicy and challenge Route, deleted at the end.
-- **One Route:** `route_name`, which the install step rewrites whole: the host, the backend service, optional `annotations`, and edge TLS with an HTTP redirect. So before it spends a certificate, `cert-keeper` refuses if that Route already exists and serves a different host, or terminates TLS as `passthrough` or `reencrypt`. A different backend service only warns. A Route that does not exist yet is created. Any Route `metadata.annotations` you want kept (such as `haproxy.router.openshift.io/timeout`) must be passed via `annotations` so `oc apply` does not drop them.
-- **Other Routes:** never changed. A host already claimed by a different Route name stops the install.
+- **One Route:** `route_name`, which the install step rewrites whole: the host, optional `path`, the backend service, optional `target_port`, optional `annotations`, and edge TLS with an HTTP redirect. So before it spends a certificate, `cert-keeper` refuses if that Route already exists and serves a different host, or terminates TLS as `passthrough` or `reencrypt`. A different backend service, `spec.path`, or `spec.port.targetPort` only warns. A Route that does not exist yet is created. Any Route `metadata.annotations` you want kept (such as `haproxy.router.openshift.io/timeout`) must be passed via `annotations`, and any `spec.path` or `spec.port.targetPort` must be passed via `path` and `target_port`, so `oc apply` does not drop them.
+- **Other Routes:** never changed. Multiple path-based Routes may share a host as long as each has a distinct `spec.path`; another Route name claiming the same host and path stops the install.
 - **Any public hostname works,** not only `*.nrs.gov.bc.ca`: one lowercase FQDN whose DNS points at this cluster's router, with port 80 reachable. A host whose DNS points elsewhere fails validation and leaves nothing behind. Call the action once per host; wildcards are not supported.
 
 ## Add a host, step by step
 
 1. **DNS and port 80.** The host's A or CNAME record must already point at the cluster router (a one-time Service Desk step for a new name), and plain HTTP on port 80 must reach it (`curl -sI http://myapp.nrs.gov.bc.ca/` returns any HTTP status, including `302` or `503`).
-2. **Existing Route and service (when migrating an existing vanity URL).** Inspect and back up the live Route in OpenShift (`oc get route -n abc123-prod` and `oc get route <route-name> -n abc123-prod -o yaml > route-backup.yaml`), confirm it routes single-service traffic with standard edge TLS (no custom `spec.port`, `spec.path`, or `alternateBackends` that `install.sh`'s `oc apply` omits), copy any custom `metadata.annotations` (such as `haproxy.router.openshift.io/timeout=300s`) into `annotations`, and set `route_name` and `target_service` to match it (legacy templates often use `<repo>-prod-frontend-vanity` instead of `<repo>-vanity-url`). Leave the existing Route in place—do not delete it first; `cert-keeper` backs up the old TLS material to a Secret and updates the Route in place. **Remove any vanity Route step from your deploy workflow/template** so PROD releases do not overwrite `cert-keeper`'s certificate on every rollout. Note that single-host Let's Encrypt certificates drop secondary SANs such as `www.<host>` unless managed on a separate Route.
+2. **Existing Route and service (when migrating an existing vanity URL).** Inspect and back up the live Route in OpenShift (`oc get route -n abc123-prod` and `oc get route <route-name> -n abc123-prod -o yaml > route-backup.yaml`), confirm it routes single-service traffic with standard edge TLS (no `alternateBackends` that `install.sh`'s `oc apply` omits), pass any `spec.path` via `path` and any `spec.port.targetPort` via `target_port`, copy any custom `metadata.annotations` (such as `haproxy.router.openshift.io/timeout=300s`) into `annotations`, and set `route_name` and `target_service` to match it (legacy templates often use `<repo>-prod-frontend-vanity` instead of `<repo>-vanity-url`). Leave the existing Route in place—do not delete it first; `cert-keeper` backs up the old TLS material to a Secret and updates the Route in place. **Remove any vanity Route step from your deploy workflow/template** so PROD releases do not overwrite `cert-keeper`'s certificate on every rollout. Note that single-host Let's Encrypt certificates drop secondary SANs such as `www.<host>` unless managed on a separate Route.
 3. **GitHub Environment and variables.** Create or reuse a `prod` GitHub Environment with branch protection allowing `main` and no required reviewers—or, if `prod` already gates deployments with required reviewers, use a separate `main`-restricted environment (for example `cert-keeper`) holding only its variables and secret so scheduled runs are not blocked without weakening `prod` approvals (`OC_SERVER` is the same for every Silver namespace):
 
    ```bash
@@ -234,6 +234,26 @@ jobs:
 
 To move from pre-supplied secrets to automatic Let's Encrypt renewals later, remove `tls_certificate`, `tls_private_key`, `tls_ca_certificate`, and `dry_run`, add the daily `schedule` trigger from [Usage](#usage), and delete the three `TLS_*` secrets from the `prod` environment.
 
+### Path-based Routes (multiple Routes on one host)
+
+If an application shares one hostname across multiple Routes (for example `/`, `/api`, and `/admin`), invoke `cert-keeper` once per Route with its own `route_name`, `target_service`, `path`, and (when needed) `target_port`. `cert-keeper` allows multiple Routes on the same host when their normalized `spec.path` values differ, and still stops if another Route already claims the same host and path.
+
+```yaml
+- uses: bcgov/actions-openshift/cert-keeper@<sha> # vX.Y.Z
+  with:
+    hostname: ${{ vars.VANITY_HOST }}
+    route_name: myapp-api-vanity
+    target_service: myapp-api
+    path: /api
+    target_port: 8080
+    tls_certificate: ${{ secrets.TLS_CERTIFICATE }}
+    tls_private_key: ${{ secrets.TLS_PRIVATE_KEY }}
+    tls_ca_certificate: ${{ secrets.TLS_CA_CERTIFICATE }}
+    oc_namespace: ${{ vars.OC_NAMESPACE }}
+    oc_server: ${{ vars.OC_SERVER }}
+    oc_token: ${{ secrets.OC_TOKEN }}
+```
+
 ## Inputs
 
 | Input | Required | Default | Notes |
@@ -242,6 +262,8 @@ To move from pre-supplied secrets to automatic Let's Encrypt renewals later, rem
 | `email` | no | none | Optional contact for the ACME account. Let's Encrypt no longer sends expiry emails and each run uses a new account, so leave it out unless you want one |
 | `route_name` | yes | | Route to create or update |
 | `target_service` | yes | | Service the Route sends traffic to |
+| `path` | no | none | Optional Route `spec.path` for path-based routing (e.g. `/api`). Leave empty for a root Route |
+| `target_port` | no | none | Optional Route `spec.port.targetPort` (port number `1`-`65535` or lowercase port name such as `http` or `8080-tcp`) |
 | `annotations` | no | none | Optional Route `metadata.annotations`, one `key=value` per line (e.g. `haproxy.router.openshift.io/timeout=300s`) |
 | `ca` | no | `letsencrypt` | `letsencrypt` or `letsencrypt-staging`. An omitted value selects production |
 | `force` | no | `false` | Reissue now even if not due |

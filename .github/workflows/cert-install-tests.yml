@@ -52,6 +52,7 @@ jobs:
             cert-keeper/install.sh
             cert-keeper/issue.sh
             cert-keeper/preflight.sh
+            cert-keeper/route-fields.sh
             cert-keeper/route-guard.sh
             shared/inputs.sh
             oc-runner/action.yml

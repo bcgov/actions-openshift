@@ -68,3 +68,21 @@ STUB
   [ "$status" -eq 1 ]
   [[ "$output" == *"ROUTE_NAME and HOST are required"* ]]
 }
+
+@test "matching path and target_port produce no warning" {
+  ROUTE_PATH=/api TARGET_PORT=8080 ROUTE_ROW='app.example.gov.bc.ca|edge|app-frontend|/api|8080' run bash "$GUARD"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"::warning"* ]]
+}
+
+@test "omitting or changing existing path or target_port warns" {
+  ROUTE_PATH='' TARGET_PORT='' ROUTE_ROW='app.example.gov.bc.ca|edge|app-frontend|/api|8080' run bash "$GUARD"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses path '/api'; without path input it will be stripped."* ]]
+  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses targetPort '8080'; without target_port input it will be stripped."* ]]
+
+  ROUTE_PATH=/v2 TARGET_PORT=9090 ROUTE_ROW='app.example.gov.bc.ca|edge|app-frontend|/api|8080' run bash "$GUARD"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses path '/api'; it will be changed to '/v2'."* ]]
+  [[ "$output" == *"::warning title=cert-keeper::Route app-vanity uses targetPort '8080'; it will be changed to '9090'."* ]]
+}
