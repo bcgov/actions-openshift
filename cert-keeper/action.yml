@@ -135,6 +135,7 @@ runs:
               exit 1
             fi
             supplied=false
+            echo "::notice title=cert-keeper: Let's Encrypt mode::tls_certificate, tls_private_key and tls_ca_certificate are all empty or unset; entering Let's Encrypt mode (ca=${ca})."
             ;;
           *)
             echo "::error title=cert-keeper: incomplete certificate inputs::Pre-supplied certificate mode requires tls_certificate, tls_private_key and tls_ca_certificate (missing: ${missing[*]}). Pass all three, or omit all three to issue a Let's Encrypt certificate."
