@@ -118,8 +118,7 @@ parse_inputs() {
   grep -qx 'force=false' "$GITHUB_OUTPUT"
   grep -qx 'dry_run=false' "$GITHUB_OUTPUT"
   grep -qx 'supplied=false' "$GITHUB_OUTPUT"
-  [[ "$output" == *"::notice title=cert-keeper: Let's Encrypt mode::"* ]]
-  [[ "$output" == *"ca=letsencrypt"* ]]
+  [[ "$output" == *"::notice title=cert-keeper: Let's Encrypt mode::tls_certificate, tls_private_key and tls_ca_certificate are all empty or unset; entering Let's Encrypt mode (ca=letsencrypt)."* ]]
 }
 
 @test "parse inputs: pre-supplied mode sets supplied=true and allows dry_run" {
