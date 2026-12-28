@@ -274,10 +274,24 @@ jobs:
           exit "$failed"
 
   # Merge gate for this workflow: always reports, skipped jobs count as passing
+  test-kind-denylist:
+    name: Test Deployer Kind Deny-List
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run offline kind deny-list tests
+        run: bash .github/tests/deployer/kind-denylist.sh
+
   results:
     name: Deployer Results
     needs:
       - changes
+      - test-kind-denylist
       - test-deployer
       - confirm-rollout-skip
     if: always()
