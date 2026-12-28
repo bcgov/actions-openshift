@@ -278,6 +278,11 @@ Leave it off database templates, or the database restarts on every deployment.
 
 Deploying by commit SHA tag avoids the need for it, since every push changes the image reference.  [quickstart-openshift](https://github.com/bcgov/quickstart-openshift/pull/2817) does this for pull requests, and it's becoming the default.
 
+## Security notes
+
+- **No `eval` on parameters:** `parameters` is parsed safely with `xargs` and explicit env-var lookup.
+- **Disallowed RBAC kinds:** Templates containing `Role`, `RoleBinding`, `ClusterRole`, `ClusterRoleBinding`, or `ServiceAccount` objects are refused before anything is deleted or applied.
+
 # Feedback
 
 Please contribute your ideas!  [Issues] and [pull requests] are appreciated.

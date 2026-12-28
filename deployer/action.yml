@@ -215,6 +215,27 @@ runs:
         echo "template_file=${TEMPLATE_FILE}" >> "${GITHUB_OUTPUT}"
         oc process -f "${FILE}" "${ARGS[@]}" --local > "${TEMPLATE_FILE}"
 
+        # Refuse RBAC and ServiceAccount kinds so a PR-controlled template
+        # cannot escalate privileges inside the shared namespace.
+        denied_objects="$(jq -r '
+          def walk_resources:
+            if type == "object" then
+              .,
+              ((if (.items | type) == "array" then .items else [] end)[] | walk_resources),
+              ((if (.objects | type) == "array" then .objects else [] end)[] | walk_resources)
+            else empty end;
+          walk_resources
+          | select((.kind | type) == "string")
+          | select((.kind | ascii_downcase) as $k | $k == "role" or $k == "rolebinding" or $k == "clusterrole" or $k == "clusterrolebinding" or $k == "serviceaccount")
+          | "\(.kind)/\(.metadata.name // "<unnamed>")"
+        ' "${TEMPLATE_FILE}")"
+        if [ -n "${denied_objects}" ]; then
+          while IFS= read -r obj; do
+            [ -n "${obj}" ] && echo "::error::Refusing disallowed object kind in template: ${obj} (RBAC and ServiceAccount objects are managed outside deployer)"
+          done <<< "${denied_objects}"
+          exit 1
+        fi
+
         # Clean any previous ImageStreams
         for name in $(jq -r '.items[] | select(.kind=="ImageStream").metadata.name' "${TEMPLATE_FILE}"); do
           oc delete imagestream ${name} --ignore-not-found
