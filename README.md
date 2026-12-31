@@ -5,7 +5,7 @@ Consolidated repo for bcgov-specific openshift actions. Please feel free to cont
 
 **Supported** actions are wired into [QuickStart for OpenShift](https://github.com/bcgov/quickstart-openshift) and covered by the v1.0.0 stability promise: breaking changes require a major version bump. sysdig-monitor is supported.
 
-**Experimental** actions — crunchy, image-import, pg-upgrade, pr-env-cleanup — are outside that promise. Intended for support, but may change or be removed without a major version bump. Experimental actions emit a warning annotation at runtime.
+**Experimental** actions — crunchy, deployer-helm, image-import, pg-upgrade, pr-env-cleanup — are outside that promise. Intended for support, but may change or be removed without a major version bump. Experimental actions emit a warning annotation at runtime.
 
 ## Unknown inputs
 
@@ -60,6 +60,14 @@ Deploy to OpenShift using templates. Verification or penetration tests.
 
 ```yaml
 - uses: bcgov/actions-openshift/deployer@vX.Y.Z
+```
+
+### 6b. [deployer-helm](./deployer-helm) (Composite Action, Experimental)
+Package and deploy a Helm chart to OpenShift via `oc-runner`. Replaces the legacy `bcgov/quickstart-openshift-helpers/.github/workflows/.deployer.yml` workflow.
+* See [deployer-helm/README.md](./deployer-helm/README.md) for inputs and migration notes.
+
+```yaml
+- uses: bcgov/actions-openshift/deployer-helm@vX.Y.Z
 ```
 
 ### 7. [sysdig-monitor](./sysdig-monitor/) (Composite Action)

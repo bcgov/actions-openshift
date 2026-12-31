@@ -1,0 +1,149 @@
+name: Deployer Helm Tests
+
+# Unit tests and same-repo OpenShift Helm deploy/cleanup tests for deployer-helm.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+permissions: {}
+
+jobs:
+  changes:
+    name: Deployer Helm (changes)
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      triggered: ${{ steps.diff.outputs.triggered }}
+    steps:
+      - name: Find the pull request merge base
+        id: base
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          sha="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${BASE_SHA}...${HEAD_SHA}" --jq '.merge_base_commit.sha')"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No merge base for ${BASE_SHA}...${HEAD_SHA}"; exit 1; }
+          echo "Merge base: ${sha}"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
+      - id: diff
+        uses: bcgov/actions/diff-triggers@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
+        with:
+          base: ${{ steps.base.outputs.sha || github.event.before }}
+          triggers: |
+            deployer-helm/action.yml
+            deployer-helm/scripts/
+            shared/inputs.sh
+            oc-runner/action.yml
+            oc-runner/scripts/
+            .github/workflows/deployer-helm-tests.yml
+            .github/tests/deployer-helm/
+            !*.md
+
+  unit-tests:
+    name: Unit Tests (bats + helm lint)
+    needs: changes
+    if: needs.changes.outputs.triggered == 'true'
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint fixture chart
+        run: helm lint .github/tests/deployer-helm/chart
+
+      - name: Run bats unit tests
+        run: |
+          set -euo pipefail
+          command -v bats >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq bats; }
+          bats .github/tests/deployer-helm/deploy.bats
+
+  test-deployer-helm:
+    name: Test Deployer Helm (OpenShift)
+    needs: [changes, unit-tests]
+    # Needs OpenShift credentials: same-repo PRs only (fork and push events get none)
+    if: >-
+      github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+      && needs.changes.outputs.triggered == 'true'
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Deploy fixture chart
+        id: deploy
+        uses: $/deployer-helm
+        with:
+          oc_namespace: ${{ vars.OC_NAMESPACE }}
+          oc_server: ${{ vars.OC_SERVER }}
+          oc_token: ${{ secrets.OC_TOKEN }}
+          directory: .github/tests/deployer-helm/chart
+          release: ${{ github.event.repository.name }}-helm-${{ github.event.number }}
+          params: --set-string greeting="hello world"
+          atomic: "true"
+          cleanup_succeeded_pods: "false"
+
+      - name: Verify deployed ConfigMap and outputs
+        uses: $/oc-runner
+        env:
+          RELEASE: ${{ steps.deploy.outputs.release }}
+          TRIGGERED: ${{ steps.deploy.outputs.triggered }}
+          DEPLOYED_TAG: ${{ steps.deploy.outputs.tag }}
+        with:
+          oc_namespace: ${{ vars.OC_NAMESPACE }}
+          oc_server: ${{ vars.OC_SERVER }}
+          oc_token: ${{ secrets.OC_TOKEN }}
+          commands: |
+            [ "$TRIGGERED" = "true" ] || { echo "::error::Expected triggered=true, got ${TRIGGERED}"; exit 1; }
+            greeting="$(oc get cm "${RELEASE}-deployer-helm-test" -o jsonpath='{.data.greeting}')"
+            tag="$(oc get cm "${RELEASE}-deployer-helm-test" -o jsonpath='{.data.tag}')"
+            [ "$greeting" = "hello world" ] || { echo "::error::Expected greeting='hello world', got '${greeting}'"; exit 1; }
+            [ "$tag" = "$DEPLOYED_TAG" ] || { echo "::error::Expected tag='${DEPLOYED_TAG}', got '${tag}'"; exit 1; }
+            echo "Verified ConfigMap ${RELEASE}-deployer-helm-test (greeting=${greeting}, tag=${tag})"
+
+      - name: Clean up fixture Helm release
+        if: always() && steps.deploy.outputs.release != ''
+        uses: $/cleanup-pr
+        with:
+          oc_namespace: ${{ vars.OC_NAMESPACE }}
+          oc_server: ${{ vars.OC_SERVER }}
+          oc_token: ${{ secrets.OC_TOKEN }}
+          cleanup: helm
+          target: helm-${{ github.event.number }}
+
+  results:
+    name: Deployer Helm Results
+    needs:
+      - changes
+      - unit-tests
+      - test-deployer-helm
+    if: always()
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: bcgov/actions/workflow-results@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
+        with:
+          needs: ${{ toJson(needs) }}

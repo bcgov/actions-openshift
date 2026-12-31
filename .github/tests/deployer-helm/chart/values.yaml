@@ -1,0 +1,4 @@
+global:
+  repository: ""
+  tag: ""
+greeting: default
