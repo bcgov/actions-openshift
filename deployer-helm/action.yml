@@ -193,9 +193,13 @@ runs:
         else
           release="${repo_name}-${INPUT_ENVIRONMENT:-$tag}"
         fi
-        release="$(input_match release "$release" '^[A-Za-z0-9][A-Za-z0-9._-]*$' my-repo-test)" || { echo "$release"; exit 1; }
+        helm_release_re='^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
+        if [ "${#release}" -gt 53 ] || ! [[ "$release" =~ $helm_release_re ]]; then
+          echo "::error title=release: invalid Helm release name::Invalid release name '${release}'. Helm requires lowercase alphanumeric, '-' or '.', starting/ending with alphanumeric, max 53 chars. Pass an explicit valid 'release' input."
+          exit 1
+        fi
 
-        # Give oc-runner's watchdog 120s headroom over helm --timeout so --atomic rollback can finish
+        # Give oc-runner's watchdog headroom over helm --timeout (plus a second wait when atomic rollback is enabled)
         timeout_num="${timeout%?}"
         timeout_unit="${timeout: -1}"
         case "$timeout_unit" in
@@ -203,7 +207,11 @@ runs:
           m) timeout_sec=$((timeout_num * 60)) ;;
           s) timeout_sec=$((timeout_num)) ;;
         esac
-        runner_timeout="$((timeout_sec + 120))s"
+        if [ "$atomic" = "true" ]; then
+          runner_timeout="$((timeout_sec * 2 + 120))s"
+        else
+          runner_timeout="$((timeout_sec + 120))s"
+        fi
 
         if [ "$EVENT_NAME" = "pull_request" ] && [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
           chart_version="$PR_NUMBER"

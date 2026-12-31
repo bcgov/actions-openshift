@@ -140,4 +140,12 @@ teardown() {
   [ "$status" -ne 0 ]
   RELEASE="../bad" run bash "${SCRIPT}"
   [ "$status" -ne 0 ]
+  RELEASE="WALLY-42" run bash "${SCRIPT}"
+  [ "$status" -ne 0 ]
+  RELEASE="my_app-42" run bash "${SCRIPT}"
+  [ "$status" -ne 0 ]
+  RELEASE="my-app-" run bash "${SCRIPT}"
+  [ "$status" -ne 0 ]
+  RELEASE="$(printf 'a%.0s' {1..54})" run bash "${SCRIPT}"
+  [ "$status" -ne 0 ]
 }

@@ -26,8 +26,9 @@ if ! [[ "${REPO_NAME}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
   echo "::error::Invalid repository name '${REPO_NAME}'."
   exit 1
 fi
-if ! [[ "${RELEASE}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
-  echo "::error::Invalid release name '${RELEASE}'."
+helm_release_re='^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
+if [ "${#RELEASE}" -gt 53 ] || ! [[ "${RELEASE}" =~ $helm_release_re ]]; then
+  echo "::error::Invalid Helm release name '${RELEASE}' (lowercase alphanumeric, '-' or '.', max 53 chars)."
   exit 1
 fi
 
