@@ -1,0 +1,266 @@
+name: OpenShift Helm Deployer
+description: Package and deploy a Helm chart to OpenShift via oc-runner
+branding:
+  icon: package
+  color: blue
+
+inputs:
+  ### Required
+  oc_namespace:
+    description: |
+      OpenShift namespace
+      Example: abc123-dev, abc123-test, abc123-prod
+    required: true
+  oc_server:
+    description: |
+      OpenShift server URL with port
+      Example: https://api.silver.devops.gov.bc.ca:6443
+    required: true
+  oc_token:
+    description: |
+      OpenShift access token for authentication
+      Should be stored as a GitHub secret
+    required: true
+
+  ### Typical / recommended
+  directory:
+    description: |
+      Helm chart directory
+      Example: charts/app
+    default: charts/app
+  values:
+    description: |
+      Values file relative to directory
+      Example: values.yaml
+    default: values.yaml
+  environment:
+    description: |
+      Environment name; omit for PR deployments
+      Example: test, prod
+    default: ""
+  tag:
+    description: |
+      Image tag to deploy. Defaults to the PR number on pull_request events; required otherwise.
+      Example: "123", abc1234, latest
+    default: ""
+  release:
+    description: |
+      Helm release name; defaults to <repo>-<environment|tag>
+    default: ""
+  params:
+    description: |
+      Extra arguments to pass to helm upgrade (quote-aware, parsed without eval)
+      Example: --set backend.deploymentStrategy=RollingUpdate
+    default: ""
+  atomic:
+    description: |
+      Atomic deployment (roll back on failure)
+      Example: true, false
+    default: "true"
+  timeout:
+    description: |
+      Timeout for deployment
+      Example: 30s, 10m, 1h
+    default: "10m"
+  triggers:
+    description: |
+      Omit to always deploy, otherwise trigger by path (one path per line).
+      Example:
+        triggers: |
+          backend/
+          frontend/
+          charts/
+    default: ""
+  rollback_pending:
+    description: |
+      Interrupt pending deployments (helm rollback or uninstall) before upgrading.
+      Default: true on pull_request events, false otherwise.
+    default: ${{ github.event.pull_request != '' }}
+  cleanup_succeeded_pods:
+    description: |
+      Delete completed (status.phase==Succeeded) pods after deployment
+      Example: true, false
+    default: "true"
+  set_chart_name:
+    description: |
+      Rewrite Chart.yaml name to the repository name before packaging
+      Example: true, false
+    default: "true"
+  debug:
+    description: |
+      Enable debug logging. Also on when the run is re-run with debug logging.
+      Example: true, false
+    default: "false"
+
+  ### Usually a bad idea / not recommended
+  base:
+    description: |
+      Base to diff triggers against (same meaning as dorny/paths-filter `base`)
+      Example: main
+    default: ${{ github.event.repository.default_branch }}
+  oc_version:
+    description: |
+      Override the OpenShift CLI (oc) version. Leave unset: oc-runner selects the version
+      that matches the cluster. For edge cases only.
+      Example: 4.18
+    default: ""
+  repository:
+    description: |
+      Specify a different repo to clone
+      Example: bcgov/quickstart-openshift
+    default: ""
+  ref:
+    description: |
+      Branch, tag, or SHA to check out; omit to use the current branch
+    default: ""
+  token:
+    description: 'Authentication token (defaults to github.token; override with PAT if needed).'
+    default: ${{ github.token }}
+
+outputs:
+  triggered:
+    description: Did a deployment trigger? [true|false]
+    value: ${{ steps.deploy.outputs.triggered }}
+  release:
+    description: Helm release name used for deployment
+    value: ${{ steps.vars.outputs.release }}
+  tag:
+    description: Image tag deployed
+    value: ${{ steps.vars.outputs.tag }}
+
+runs:
+  using: composite
+  steps:
+    - name: Experimental action notice
+      shell: bash
+      run: 'echo "::warning title=Experimental action::Experimental: not covered by the v1.0.0 stability promise. Intended for support, but may change or be removed without a major version bump."'
+
+    # Undeclared inputs fail here; GitHub only warns
+    - name: Check inputs
+      uses: bcgov/actions/input-enforcer@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
+      with:
+        inputs: ${{ toJSON(inputs) }}
+        action_path: ${{ github.action_path }}
+
+    # Shared input rules (shared/inputs.sh); a bad value fails here
+    - name: Parse Inputs
+      id: vars
+      shell: bash
+      env:
+        INPUT_DEBUG: ${{ inputs.debug }}
+        INPUT_ATOMIC: ${{ inputs.atomic }}
+        INPUT_ROLLBACK_PENDING: ${{ inputs.rollback_pending }}
+        INPUT_CLEANUP_SUCCEEDED_PODS: ${{ inputs.cleanup_succeeded_pods }}
+        INPUT_SET_CHART_NAME: ${{ inputs.set_chart_name }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
+        INPUT_TAG: ${{ inputs.tag }}
+        INPUT_ENVIRONMENT: ${{ inputs.environment }}
+        INPUT_RELEASE: ${{ inputs.release }}
+        INPUT_DIRECTORY: ${{ inputs.directory }}
+        INPUT_VALUES: ${{ inputs.values }}
+        EVENT_NAME: ${{ github.event_name }}
+        PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        REPO_NAME: ${{ github.event.repository.name }}
+        RUN_NUMBER: ${{ github.run_number }}
+        SHARED_INPUTS: ${{ github.action_path }}/../shared/inputs.sh
+      run: |
+        # shellcheck source=/dev/null
+        source "$SHARED_INPUTS"
+        debug="$(input_debug "$INPUT_DEBUG")" || { echo "$debug"; exit 1; }
+        atomic="$(input_bool atomic "$INPUT_ATOMIC" true)" || { echo "$atomic"; exit 1; }
+        rollback_pending="$(input_bool rollback_pending "$INPUT_ROLLBACK_PENDING" false)" || { echo "$rollback_pending"; exit 1; }
+        cleanup_succeeded_pods="$(input_bool cleanup_succeeded_pods "$INPUT_CLEANUP_SUCCEEDED_PODS" true)" || { echo "$cleanup_succeeded_pods"; exit 1; }
+        set_chart_name="$(input_bool set_chart_name "$INPUT_SET_CHART_NAME" true)" || { echo "$set_chart_name"; exit 1; }
+        timeout="$(input_match timeout "$INPUT_TIMEOUT" '^[1-9][0-9]*[mhs]$' 10m)" || { echo "$timeout"; exit 1; }
+        [ -n "$timeout" ] || { echo "::error title=timeout: required::timeout must not be empty."; exit 1; }
+        [ -n "$INPUT_DIRECTORY" ] || { echo "::error title=directory: required::directory must not be empty."; exit 1; }
+        [ -n "$INPUT_VALUES" ] || { echo "::error title=values: required::values must not be empty."; exit 1; }
+
+        repo_name="$(input_match repository_name "$REPO_NAME" '^[A-Za-z0-9][A-Za-z0-9._-]*$' my-repo)" || { echo "$repo_name"; exit 1; }
+
+        tag="$INPUT_TAG"
+        if [ -z "$tag" ] && [ "$EVENT_NAME" = "pull_request" ]; then
+          tag="$PR_NUMBER"
+        fi
+        if [ -z "$tag" ]; then
+          echo "::error title=tag: required::tag is required on ${EVENT_NAME} events (defaults to PR number on pull_request)."
+          exit 1
+        fi
+        tag="$(input_match tag "$tag" '^[A-Za-z0-9_][A-Za-z0-9._-]*$' 123)" || { echo "$tag"; exit 1; }
+
+        if [ -n "$INPUT_RELEASE" ]; then
+          release="$INPUT_RELEASE"
+        else
+          release="${repo_name}-${INPUT_ENVIRONMENT:-$tag}"
+        fi
+        helm_release_re='^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
+        if [ "${#release}" -gt 53 ] || ! [[ "$release" =~ $helm_release_re ]]; then
+          echo "::error title=release: invalid Helm release name::Invalid release name '${release}'. Helm requires lowercase alphanumeric, '-' or '.', starting/ending with alphanumeric, max 53 chars. Pass an explicit valid 'release' input."
+          exit 1
+        fi
+
+        # Give oc-runner's watchdog headroom over helm --timeout (plus a second wait when atomic rollback is enabled)
+        timeout_num="${timeout%?}"
+        timeout_unit="${timeout: -1}"
+        case "$timeout_unit" in
+          h) timeout_sec=$((timeout_num * 3600)) ;;
+          m) timeout_sec=$((timeout_num * 60)) ;;
+          s) timeout_sec=$((timeout_num)) ;;
+        esac
+        if [ "$atomic" = "true" ]; then
+          runner_timeout="$((timeout_sec * 2 + 120))s"
+        else
+          runner_timeout="$((timeout_sec + 120))s"
+        fi
+
+        if [ "$EVENT_NAME" = "pull_request" ] && [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
+          chart_version="$PR_NUMBER"
+        else
+          chart_version="1.0.0-${RUN_NUMBER}"
+        fi
+
+        {
+          echo "debug=${debug}"
+          echo "atomic=${atomic}"
+          echo "rollback_pending=${rollback_pending}"
+          echo "cleanup_succeeded_pods=${cleanup_succeeded_pods}"
+          echo "set_chart_name=${set_chart_name}"
+          echo "timeout=${timeout}"
+          echo "runner_timeout=${runner_timeout}"
+          echo "tag=${tag}"
+          echo "release=${release}"
+          echo "chart_version=${chart_version}"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Deploy Helm chart
+      id: deploy
+      uses: $/oc-runner
+      env:
+        DEPLOY_SCRIPT: ${{ github.action_path }}/scripts/deploy.sh
+        CHART_DIR: ${{ inputs.directory }}
+        VALUES_FILE: ${{ inputs.values }}
+        REPO_NAME: ${{ github.event.repository.name }}
+        GITHUB_REPO: ${{ github.repository }}
+        IMAGE_TAG: ${{ steps.vars.outputs.tag }}
+        RUN_NUMBER: ${{ github.run_number }}
+        CHART_VERSION: ${{ steps.vars.outputs.chart_version }}
+        RELEASE: ${{ steps.vars.outputs.release }}
+        EXTRA_PARAMS: ${{ inputs.params }}
+        ATOMIC: ${{ steps.vars.outputs.atomic }}
+        DEPLOY_TIMEOUT: ${{ steps.vars.outputs.timeout }}
+        ROLLBACK_PENDING: ${{ steps.vars.outputs.rollback_pending }}
+        CLEANUP_SUCCEEDED_PODS: ${{ steps.vars.outputs.cleanup_succeeded_pods }}
+        SET_CHART_NAME: ${{ steps.vars.outputs.set_chart_name }}
+      with:
+        oc_namespace: ${{ inputs.oc_namespace }}
+        oc_server: ${{ inputs.oc_server }}
+        oc_token: ${{ inputs.oc_token }}
+        oc_version: ${{ inputs.oc_version }}
+        repository: ${{ inputs.repository }}
+        ref: ${{ inputs.ref }}
+        base: ${{ inputs.base }}
+        triggers: ${{ inputs.triggers }}
+        timeout: ${{ steps.vars.outputs.runner_timeout }}
+        token: ${{ inputs.token }}
+        debug: ${{ steps.vars.outputs.debug }}
+        commands: bash "$DEPLOY_SCRIPT"

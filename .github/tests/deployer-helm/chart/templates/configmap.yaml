@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-deployer-helm-test
+  labels:
+    deployer-helm-test: {{ .Release.Name }}
+data:
+  repository: {{ .Values.global.repository | quote }}
+  tag: {{ .Values.global.tag | quote }}
+  greeting: {{ .Values.greeting | quote }}

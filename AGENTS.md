@@ -3,9 +3,9 @@
 Repository facts and constraints for automated coding assistants.
 
 ## Layout
-- Composite actions: `cleanup-pr/`, `crunchy/`, `deployer/`, `image-import/`, `oc-runner/`, `pg-upgrade/`, `cert-keeper/`, `sysdig-monitor/`
+- Composite actions: `cleanup-pr/`, `crunchy/`, `deployer/`, `deployer-helm/`, `image-import/`, `oc-runner/`, `pg-upgrade/`, `cert-keeper/`, `sysdig-monitor/`
 - Helm chart: `crunchy/charts/crunchy` (`crunchy/values.yml`). OpenShift templates: `deployer/templates/`, `oc-runner/cronjob/openshift.deploy.yml`
-- Workflows: `.github/workflows/` (checks: `pr-open.yml`, `pr-close.yml`, `cert-check-tests.yml`, `cert-install-tests.yml`, `crunchy-tests.yml`, `deployer-tests.yml`, `image-import-tests.yml`, `oc-runner-commands.yml`, `pg-upgrade.yml`; deliberate-failure tests, no results gate: `expected-failure-tests.yml`; reachability records: `probe-runner-reachability.yml`, weekly report `probe-runner-report.yml`; reusable: `.deployer.yml`, `.pr-close.yml`, `.schema-spy.yml`)
+- Workflows: `.github/workflows/` (checks: `pr-open.yml`, `pr-close.yml`, `cert-check-tests.yml`, `cert-install-tests.yml`, `crunchy-tests.yml`, `deployer-tests.yml`, `deployer-helm-tests.yml`, `image-import-tests.yml`, `oc-runner-commands.yml`, `pg-upgrade.yml`; deliberate-failure tests, no results gate: `expected-failure-tests.yml`; reachability records: `probe-runner-reachability.yml`, weekly report `probe-runner-report.yml`; reusable: `.pr-close.yml`, `.schema-spy.yml`)
 - Tests: `.github/tests/` (bats). Script-injection audit: `scripts/audit_composite_actions.py`
 
 ## Build, test, deploy
@@ -41,5 +41,5 @@ Repository facts and constraints for automated coding assistants.
 
 ## bcgov/actions dependency
 
-- `deployer`, `crunchy`, and `oc-runner` call `bcgov/actions/diff-triggers`; `.github/workflows/.deployer.yml` calls `bcgov/actions/image-tracker`; repo workflows call `bcgov/actions/diff-triggers` and `bcgov/actions/workflow-results`. All `bcgov/actions/*` references are pinned to the same suite release SHA.
+- `deployer`, `crunchy`, and `oc-runner` call `bcgov/actions/diff-triggers`; repo workflows call `bcgov/actions/diff-triggers` and `bcgov/actions/workflow-results`. All `bcgov/actions/*` references are pinned to the same suite release SHA.
 - Each rollout wave includes the entire suite: release `bcgov/actions` first, bump all `bcgov/actions/*` pins here, then release `bcgov/actions-openshift` so consumer waves update both suites together.
