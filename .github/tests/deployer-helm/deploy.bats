@@ -23,7 +23,7 @@ case "$1" in
     [ "${MOCK_ROLLBACK_RC:-0}" -eq 0 ]
     ;;
   package)
-    name="$(awk -F: '/^name:/{sub(/^[^:]*:[[:space:]]*/, ""); gsub(/^["'\'']|["'\'']$/, ""); print; exit}' Chart.yaml)"
+    name="$(awk -v q="'" '/^name:[[:space:]]*/{sub(/^name:[[:space:]]*/,"");sub(/\r$/,"");if($0~/^"/){sub(/^"/,"");sub(/".*$/,"")}else if(substr($0,1,1)==q){$0=substr($0,2);sub(q".*$","")}else{sub(/[[:space:]]+#.*$/,"");sub(/[[:space:]]+$/,"")}print;exit}' Chart.yaml)"
     ver=""
     for arg in "$@"; do
       case "$arg" in
@@ -82,7 +82,7 @@ teardown() {
 }
 
 @test "preserves quoted spaces, CRLF, and shell metacharacters in EXTRA_PARAMS" {
-  export EXTRA_PARAMS=$'--set-string greeting="hello world"\r\n--set literal=$(echo NOPE)'
+  export EXTRA_PARAMS=$'--set-string greeting="hello world"\r\n--set literal='\''$(echo NOPE)'\'''
   run bash "${SCRIPT}"
   [ "$status" -eq 0 ]
   grep -qF '[--set-string] [greeting=hello world] [--set] [literal=$(echo NOPE)]' "${CALL_LOG}"
@@ -123,6 +123,14 @@ teardown() {
   [ "$status" -eq 0 ]
   grep -qF 'helm [rollback] [my-app-42]' "${CALL_LOG}"
   grep -qF 'helm [uninstall] [my-app-42]' "${CALL_LOG}"
+}
+
+@test "parses Chart.yaml name with CRLF and inline comment when set_chart_name=false" {
+  export SET_CHART_NAME="false"
+  printf 'apiVersion: v2\r\nname: my-commented-chart # inline comment\r\nversion: 0.1.0\r\n' > "${CHART_DIR}/Chart.yaml"
+  run bash "${SCRIPT}"
+  [ "$status" -eq 0 ]
+  grep -qF '[./my-commented-chart-42.tgz]' "${CALL_LOG}"
 }
 
 @test "rejects invalid timeout, repo name, and release name" {

@@ -186,6 +186,7 @@ runs:
           echo "::error title=tag: required::tag is required on ${EVENT_NAME} events (defaults to PR number on pull_request)."
           exit 1
         fi
+        tag="$(input_match tag "$tag" '^[A-Za-z0-9_][A-Za-z0-9._-]*$' 123)" || { echo "$tag"; exit 1; }
 
         if [ -n "$INPUT_RELEASE" ]; then
           release="$INPUT_RELEASE"
@@ -193,6 +194,16 @@ runs:
           release="${repo_name}-${INPUT_ENVIRONMENT:-$tag}"
         fi
         release="$(input_match release "$release" '^[A-Za-z0-9][A-Za-z0-9._-]*$' my-repo-test)" || { echo "$release"; exit 1; }
+
+        # Give oc-runner's watchdog 120s headroom over helm --timeout so --atomic rollback can finish
+        timeout_num="${timeout%?}"
+        timeout_unit="${timeout: -1}"
+        case "$timeout_unit" in
+          h) timeout_sec=$((timeout_num * 3600)) ;;
+          m) timeout_sec=$((timeout_num * 60)) ;;
+          s) timeout_sec=$((timeout_num)) ;;
+        esac
+        runner_timeout="$((timeout_sec + 120))s"
 
         if [ "$EVENT_NAME" = "pull_request" ] && [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
           chart_version="$PR_NUMBER"
@@ -207,6 +218,7 @@ runs:
           echo "cleanup_succeeded_pods=${cleanup_succeeded_pods}"
           echo "set_chart_name=${set_chart_name}"
           echo "timeout=${timeout}"
+          echo "runner_timeout=${runner_timeout}"
           echo "tag=${tag}"
           echo "release=${release}"
           echo "chart_version=${chart_version}"
@@ -240,7 +252,7 @@ runs:
         ref: ${{ inputs.ref }}
         base: ${{ inputs.base }}
         triggers: ${{ inputs.triggers }}
-        timeout: ${{ steps.vars.outputs.timeout }}
+        timeout: ${{ steps.vars.outputs.runner_timeout }}
         token: ${{ inputs.token }}
         debug: ${{ steps.vars.outputs.debug }}
         commands: bash "$DEPLOY_SCRIPT"

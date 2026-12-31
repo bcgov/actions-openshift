@@ -99,7 +99,6 @@ jobs:
           directory: .github/tests/deployer-helm/chart
           release: ${{ github.event.repository.name }}-helm-${{ github.event.number }}
           params: --set-string greeting="hello world"
-          atomic: "true"
           cleanup_succeeded_pods: "false"
 
       - name: Verify deployed ConfigMap and outputs

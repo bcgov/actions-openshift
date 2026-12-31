@@ -59,7 +59,7 @@ if [ "${SET_CHART_NAME}" = "true" ]; then
   sed -i "s/^name:.*/name: ${REPO_NAME}/" Chart.yaml
   chart_name="${REPO_NAME}"
 else
-  chart_name="$(awk -F: '/^name:/{sub(/^[^:]*:[[:space:]]*/, ""); gsub(/^["'\'']|["'\'']$/, ""); print; exit}' Chart.yaml)"
+  chart_name="$(awk -v q="'" '/^name:[[:space:]]*/{sub(/^name:[[:space:]]*/,"");sub(/\r$/,"");if($0~/^"/){sub(/^"/,"");sub(/".*$/,"")}else if(substr($0,1,1)==q){$0=substr($0,2);sub(q".*$","")}else{sub(/[[:space:]]+#.*$/,"");sub(/[[:space:]]+$/,"")}print;exit}' Chart.yaml)"
   if [ -z "${chart_name}" ]; then
     echo "::error::Could not determine chart name from ${CHART_DIR}/Chart.yaml."
     exit 1
